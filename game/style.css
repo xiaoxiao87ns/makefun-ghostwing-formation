@@ -1,0 +1,36 @@
+/* GHOSTWING FORMATION page shell: deep navy, canvas centred, nothing external. */
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  background: #0b1020;
+  color: #dbeafe;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  min-height: 100vh;
+}
+#stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 14px;
+  gap: 10px;
+}
+#game {
+  width: min(1280px, 100%);
+  height: auto;
+  aspect-ratio: 1280 / 800;
+  border: 2px solid rgba(255, 209, 102, 0.45);
+  border-radius: 14px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+  background: #16203f;
+}
+#hint {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #9fc3e8;
+  text-align: center;
+}
