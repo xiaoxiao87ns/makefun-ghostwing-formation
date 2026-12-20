@@ -32,13 +32,16 @@
     var forecast = GW.splitForecast(state);
     ctx.fillText(forecast.line1, 32, 92);
     ctx.fillStyle = '#ffe1a8';
-    ctx.fillText(forecast.line3 + ' · SCORE ' + GW.ledgerTotal(state.ledger), 32, 116);
+    ctx.font = 'bold 15px system-ui, sans-serif';
+    ctx.fillText(forecast.line3.replace('min drafting', 'min draft') +
+      ' · SCORE ' + GW.ledgerTotal(state.ledger) +
+      ' · MEDALS ' + GW.medalsEarned(state.ledger) + '/' + GW.totalMedals(), 32, 116);
 
     // Compass, top centre.
     GW.drawCompassStrip(ctx, w / 2, 16, GW.headingDegrees(lead));
 
-    // Formation plate, top right: where Pip is and what the cone is doing.
-    GW.plate(ctx, w - 356, 16, 338, 118, 'FORMATION - PIP');
+    // Formation plate, top right: where Pip is, the draft, and the wake braid.
+    GW.plate(ctx, w - 356, 16, 338, 146, 'FORMATION - PIP');
     var pipDist = Math.round(GW.wingmanDistance(lead, pip));
     ctx.textAlign = 'left';
     ctx.fillStyle = state.drafting ? '#7bf1a8' : '#ffffff';
@@ -46,12 +49,32 @@
     var stateWord = state.drafting ? 'DRAFTING -38% BURN' :
       pip.mode === 'SPLIT' ? 'SPLIT - PIP ON HER GATE' :
       pip.mode === 'REJOIN' ? 'REJOIN ' + pipDist + ' m' : 'FORM UP ' + pipDist + ' m';
-    ctx.fillText(stateWord, w - 342, 68);
-    ctx.font = 'bold 16px system-ui, sans-serif';
+    ctx.fillText(stateWord, w - 342, 66);
+    // Braid meter: label plus five level pips and the weave progress bar.
+    var braid = state.braid || GW.freshBraid();
+    ctx.fillStyle = braid.level > 0 ? '#ffd166' : '#bfe3ff';
+    ctx.font = 'bold 19px system-ui, sans-serif';
+    ctx.fillText(GW.braidLabel(braid), w - 342, 94);
+    for (var bp = 0; bp < GW.BRAID.maxLevel; bp++) {
+      var bx = w - 342 + bp * 34;
+      ctx.fillStyle = bp < braid.level ? (bp % 2 ? '#12d6c3' : '#ffd166') :
+        'rgba(200,215,235,0.25)';
+      ctx.beginPath(); ctx.arc(bx + 11, 112, 10, 0, 7); ctx.fill();
+      if (bp === braid.level && braid.level < GW.BRAID.maxLevel) {
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(bx + 11, 112, 12.5, -Math.PI / 2,
+          -Math.PI / 2 + braid.progress * Math.PI * 2);
+        ctx.stroke();
+      }
+    }
     ctx.fillStyle = '#bfe3ff';
-    ctx.fillText('Pip ' + pipDist + ' m · call: ' + state.call + ' (F toggles)', w - 342, 94);
+    ctx.font = 'bold 14.5px system-ui, sans-serif';
+    ctx.fillText('Pip ' + pipDist + ' m · call ' + state.call, w - 166, 118);
     ctx.fillStyle = '#ffe1a8';
-    ctx.fillText(GW.windLabel(region, state.wind || { x: region.wind }), w - 342, 118);
+    ctx.font = 'bold 14.5px system-ui, sans-serif';
+    ctx.fillText(state.sortie ? 'Sortie ' + state.sortie.id + ' · ' +
+      state.sortie.wind.name + ' · ' + state.sortie.load.name : '', w - 342, 146);
 
     // Banner and message.
     if (state.bannerTimer > 0 && state.banner) {
@@ -111,45 +134,56 @@
     }
   };
 
-  // The choice card: both options priced in the open, current call highlighted.
+  // The choice card: two numbered forecast chains, each option priced step by
+  // step - draft and braid growth against twin gates, the bank and the rejoin.
   GW.drawSplitCard = function (ctx, cam, state, forecast) {
-    var x = 18, y = 252, w = 392, h = 196;
-    GW.plate(ctx, x, y, w, h, 'SPLIT CALL - CHOOSE WITH F, FLY YOUR GATE');
-    var options = [
+    var x = 18, y = 238, w = 478, h = 238;
+    GW.plate(ctx, x, y, w, h, 'SPLIT CALL - CHOOSE WITH F, THEN FLY YOUR GATE');
+    var rows = [
       {
-        key: 'FORM', title: 'FORM UP', colour: '#ffb703',
-        lines: ['Both thread ONE gate', '+' + forecast.formPoints +
-          ' pts · draft kept', 'Burn ' + GW.fmt(forecast.draftBurn, 1) + ' L/min']
+        key: 'FORM', num: '1', title: 'FORM UP', colour: '#ffb703',
+        chain: forecast.chain1,
+        tail: '+' + forecast.formPoints + ' pts, draft kept'
       },
       {
-        key: 'SPLIT', title: 'SPLIT', colour: '#12d6c3',
-        lines: ['You GOLD · Pip TEAL', '+' + forecast.splitPoints +
-          ' pts · cargo bonus', 'Rejoin ' + forecast.rejoinMetres + ' m, no draft']
+        key: 'SPLIT', num: '2', title: 'SPLIT', colour: '#12d6c3',
+        chain: forecast.chain2,
+        tail: 'no draft until Pip rejoins'
       }
     ];
-    options.forEach(function (opt, i) {
-      var ox = x + 14 + i * 190, oy = y + 40, ow = 176, oh = 118;
-      var active = state.call === opt.key;
+    rows.forEach(function (row, i) {
+      var oy = y + 36 + i * 92, oh = 84;
+      var active = state.call === row.key;
       ctx.fillStyle = active ? 'rgba(255,209,102,0.20)' : 'rgba(255,255,255,0.06)';
-      GW.roundRectPath(ctx, ox, oy, ow, oh, 10); ctx.fill();
-      ctx.strokeStyle = active ? '#ffd166' : 'rgba(255,255,255,0.25)';
-      ctx.lineWidth = active ? 3 : 1.4;
+      GW.roundRectPath(ctx, x + 12, oy, w - 24, oh, 12); ctx.fill();
+      ctx.strokeStyle = active ? '#ffd166' : 'rgba(255,255,255,0.28)';
+      ctx.lineWidth = active ? 3.2 : 1.5;
       ctx.stroke();
-      ctx.fillStyle = opt.colour;
-      ctx.font = 'bold 22px system-ui, sans-serif';
+      // Big number disc.
+      ctx.fillStyle = row.colour;
+      ctx.beginPath(); ctx.arc(x + 44, oy + oh / 2, 24, 0, 7); ctx.fill();
+      ctx.fillStyle = '#0c1122';
+      ctx.font = 'bold 30px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(row.num, x + 44, oy + oh / 2 + 11);
+      // Title plus the consequence chain, split across two lines at the arrows.
       ctx.textAlign = 'left';
-      ctx.fillText(opt.title + (active ? ' ◀' : ''), ox + 12, oy + 30);
-      ctx.fillStyle = '#eaf4ff';
-      ctx.font = 'bold 13px system-ui, sans-serif';
-      opt.lines.forEach(function (line, li) {
-        ctx.fillText(line, ox + 12, oy + 56 + li * 21);
-      });
+      ctx.fillStyle = row.colour;
+      ctx.font = 'bold 25px system-ui, sans-serif';
+      ctx.fillText(row.title + (active ? '  <- CALL' : ''), x + 82, oy + 30);
+      var segments = row.chain.split(' -> ').slice(1); // drop "1 FORM UP"
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 17.5px system-ui, sans-serif';
+      ctx.fillText(segments.slice(0, 2).join(' -> '), x + 82, oy + 56);
+      ctx.fillStyle = '#bfe3ff';
+      ctx.fillText('-> ' + segments.slice(2).join(' -> ') + ' · ' + row.tail,
+        x + 82, oy + 78);
     });
     ctx.fillStyle = '#ffe1a8';
-    ctx.font = 'bold 15px system-ui, sans-serif';
+    ctx.font = 'bold 14.5px system-ui, sans-serif';
     ctx.textAlign = 'left';
-    ctx.font = 'bold 13.5px system-ui, sans-serif';
-    ctx.fillText(forecast.line2 + ' · F toggles the call', x + 14, y + h - 14);
+    ctx.fillText('F toggles the call · braid holds until banked, never decays',
+      x + 14, y + h - 12);
   };
 
   // Mini route strip: 8 region dots, gates as ticks, both aircraft marked.
@@ -188,9 +222,15 @@
     ctx.fillStyle = 'rgba(8,11,24,0.92)';
     ctx.fillRect(0, cam.height - 38, cam.width, 38);
     ctx.fillStyle = '#ffd166';
-    ctx.font = 'bold 19px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(GW.CONFIG.title + '   ·   ' + GW.CONFIG.countsLine, cam.width / 2, cam.height - 13);
+    var text = GW.CONFIG.title + '   ·   ' + GW.CONFIG.countsLine;
+    var size = 19;
+    ctx.font = 'bold ' + size + 'px system-ui, sans-serif';
+    while (ctx.measureText(text).width > cam.width - 24 && size > 11) {
+      size -= 0.5;
+      ctx.font = 'bold ' + size + 'px system-ui, sans-serif';
+    }
+    ctx.fillText(text, cam.width / 2, cam.height - 13);
   };
 
   GW.drawLegend = function (ctx, cam) {

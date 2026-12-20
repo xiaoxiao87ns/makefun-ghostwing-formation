@@ -12,6 +12,7 @@
       course: null, lead: null, pip: null,
       fuel: GW.CONFIG.fuelCapacity, hull: GW.CONFIG.hullMax,
       throttle: 0.62, drafting: false, slip: null,
+      braid: GW.freshBraid(), sortie: null,
       call: 'SPLIT',             // current split-call intention: FORM or SPLIT
       forecastCard: 0,           // seconds the forecast card stays up
       parcels: [], cargoLeft: 0, cargoTargetIndex: 0,
@@ -28,12 +29,15 @@
 
   GW.startRegion = function (state, regionIndex, freshTour) {
     state.regionIndex = regionIndex;
-    state.course = GW.buildCourse(regionIndex);
+    // This region's sortie variant: wind, load and gate layout all take effect.
+    state.sortie = GW.tourSortie(regionIndex);
+    state.course = GW.buildCourse(regionIndex, state.sortie.layout);
     state.gateIndex = 0;
     state.lead = GW.newAircraft(0, 118, -260);
     state.lead.throttle = 0.62;
     state.pip = GW.newWingman(state.lead);
-    state.fuel = GW.CONFIG.fuelCapacity + state.mods.fuelBonus;
+    state.fuel = GW.CONFIG.fuelCapacity + state.mods.fuelBonus +
+      state.sortie.load.fuelBonus;
     if (!freshTour) state.hull = GW.clamp(state.hull + state.mods.hullRepair, 0, GW.CONFIG.hullMax);
     state.cargoLeft = state.course.region.cargo;
     state.cargoTargetIndex = 0;
@@ -41,7 +45,12 @@
     state.splitPending = null;
     state.regionRecord = {
       region: state.course.region.name, gates: 0, splits: 0,
-      cargo: 0, landing: 0, fuel: 0, stamp: ''
+      cargo: 0, landing: 0, fuel: 0, stamp: '',
+      // Medal record: the 12 checks in medals.js read exactly these fields.
+      gateHits: [false, false, false, false, false, false],
+      splitWins: [false, false], splitSeen: 0,
+      cargoHits: 0, braidBanked: 0, bestCentre: 0,
+      sortie: state.sortie.id
     };
     state.message = state.course.region.name + ' - ' + state.course.region.brief;
     state.messageTimer = 6;
@@ -67,6 +76,12 @@
     if (state.forecastCard > 0) state.forecastCard -= dt;
     var region = state.course.region;
     var wind = GW.windAt(region, state.time, state.lead.x, state.lead.z);
+    // The sortie's wind axis scales drift and gusts for the whole region.
+    var windFactor = state.sortie ? state.sortie.wind.factor : 1;
+    wind = {
+      x: wind.x * windFactor, z: wind.z * windFactor,
+      gust: wind.gust * windFactor, thermal: wind.thermal
+    };
     state.wind = wind;
 
     if (input.toggleCall) {
@@ -79,7 +94,10 @@
     // Slipstream test before the step decides this step's fuel burn.
     state.slip = GW.slipstreamTest(state.lead, state.pip, state.mods);
     state.drafting = state.slip.inside && state.pip.mode !== 'SPLIT';
-    var burn = GW.burnPerMin(state.lead.throttle, state.drafting, state.mods);
+    // Wake braid weaves while drafting and simply holds otherwise.
+    GW.stepBraid(state.braid, state.drafting, dt);
+    var burn = GW.burnPerMin(state.lead.throttle, state.drafting, state.mods) *
+      (state.sortie ? state.sortie.load.burnFactor : 1);
     var fuelUsed = burn * dt / 60;
     state.fuel = Math.max(0, state.fuel - fuelUsed);
     state.ledger.fuelUsed += fuelUsed;
@@ -131,7 +149,10 @@
           parcel.score = result.points;
           state.ledger.cargoPoints += result.points;
           state.regionRecord.cargo += result.points;
-          if (result.hit) state.ledger.cargoHits++;
+          if (result.hit) {
+            state.ledger.cargoHits++;
+            state.regionRecord.cargoHits++;
+          }
           say(state, result.hit ? 'CARGO +' + result.points : 'CARGO MISSED',
             'Landed ' + GW.fmt(result.distance, 0) + ' m from the ring centre');
           state.cargoTargetIndex = Math.min(
@@ -197,6 +218,7 @@
     var gate = pending.gate;
     gate.done = true;
     var centre = pending.leadSide ? GW.centreBonus(pending.leadDist, state.mods.gateRadius) : 0;
+    if (centre > state.regionRecord.bestCentre) state.regionRecord.bestCentre = centre;
     if (gate.split) {
       var result = GW.scoreSplitCall(state.call, pending.leadSide, pending.pipSide);
       gate.result = result.verdict;
@@ -206,11 +228,25 @@
       if (pending.leadSide || pending.pipSide) {
         state.ledger.gatesThreaded++;
         state.regionRecord.gates++;
+        state.regionRecord.gateHits[gate.index] = true;
       }
+      // Medal record: first and second split call of the region, in order.
+      var splitOrdinal = state.regionRecord.splitSeen++;
+      if (splitOrdinal < 2) state.regionRecord.splitWins[splitOrdinal] = result.split;
       state.ledger.centrePoints += centre;
-      say(state, result.verdict + '  +' + (result.points + centre),
+      // A won split banks the wake braid: +50 per woven level, paid on the spot.
+      var banked = 0;
+      if (result.split) {
+        banked = GW.bankBraid(state.braid);
+        if (banked > 0) {
+          state.ledger.braidPoints += banked;
+          state.regionRecord.braidBanked += banked;
+        }
+      }
+      say(state, result.verdict + '  +' + (result.points + centre + banked) +
+        (banked > 0 ? '  (BRAID BANKED +' + banked + ')' : ''),
         result.split ? 'No draft until Pip rejoins - watch the rejoin distance'
-          : 'Formation intact, slipstream still saving fuel');
+          : 'Formation intact, braid x' + state.braid.level + ' still weaving');
       if (GW.onGate) GW.onGate(state, result.split);
     } else if (pending.leadSide) {
       gate.result = 'THREADED';
@@ -218,6 +254,7 @@
       state.ledger.centrePoints += centre;
       state.ledger.gatesThreaded++;
       state.regionRecord.gates++;
+      state.regionRecord.gateHits[gate.index] = true;
       say(state, 'GATE ' + (gate.index + 1) + '  +' + (GW.CONFIG.gatePoints + centre),
         centre > 18 ? 'Through the middle - centre bonus paid' : 'Threaded, next gate lit');
       if (GW.onGate) GW.onGate(state, false);

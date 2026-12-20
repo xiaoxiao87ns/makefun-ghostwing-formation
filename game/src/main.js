@@ -12,26 +12,37 @@
     GW.drawLandmark(ctx, cam, state);
     GW.drawGates(ctx, cam, state);
     GW.drawParcels(ctx, cam, state);
-    GW.drawSlipstreamCone(ctx, cam, state);
+    if (state.camera === 'cockpit') GW.drawSlipstreamCone(ctx, cam, state);
 
-    // Pip, projected from her real simulated position.
-    var pipScreen = GW.projectPlane(cam, state.pip);
+    // Pip, projected from her real simulated position. (The ledger shot draws
+    // its own parked pair, so the world aircraft stay out of that frame.)
+    var pipScreen = state.phase === 'ledger-shot' ? null : GW.projectPlane(cam, state.pip);
     if (pipScreen) {
-      var pipWidth = GW.clamp(13.5 * pipScreen.scale, 54, 320);
+      var pipWidth = GW.clamp(16.5 * pipScreen.scale, 60, 350);
+      // Soft dark halo so teal Pip never camouflages into the teal gate ring.
+      ctx.fillStyle = 'rgba(8,12,26,0.30)';
+      ctx.beginPath();
+      ctx.ellipse(pipScreen.x, pipScreen.y, pipWidth * 0.52, pipWidth * 0.30,
+        state.pip.roll * 0.85, 0, 7);
+      ctx.fill();
       GW.drawAircraft(ctx, pipScreen.x, pipScreen.y, pipWidth,
         state.pip.roll, state.pip.pitch, GW.PAINT.pip,
         state.pip.propAngle + state.time * 16,
         state.camera === 'chase' ? 'PIP · ' + state.pip.mode : 'PIP');
     }
 
-    if (state.camera === 'cockpit') {
+    if (state.phase === 'ledger-shot') {
+      // Parked pair drawn by the ledger shot itself.
+    } else if (state.camera === 'cockpit') {
       GW.drawCockpit(ctx, cam, state);
     } else {
       // Lead aircraft big in the lower centre, banking with the roll input.
       var leadX = cam.width * 0.47 + state.lead.roll * 46;
       var leadY = cam.height * 0.685 - state.lead.pitch * 90;
-      GW.drawAircraft(ctx, leadX, leadY, 378, state.lead.roll, state.lead.pitch,
+      GW.drawAircraft(ctx, leadX, leadY, 432, state.lead.roll, state.lead.pitch,
         GW.PAINT.lead, state.time * (10 + state.lead.throttle * 26), 'YOU');
+      // Braid ribbon over both aircraft so the weave visibly connects them.
+      GW.drawSlipstreamCone(ctx, cam, state);
     }
 
     if (state.phase === 'route') {

@@ -102,14 +102,16 @@
     GW.drawGauge(ctx, w * 0.715, gy, gr, 'FUEL', state.fuel, 0, 80, 'L', 10);
     GW.drawGauge(ctx, w * 0.845, gy, gr, 'HULL', state.hull, 0, 100, '%', 25);
 
-    // Warning lamps: DRAFT green, SPLIT amber, STALL red.
+    // Warning lamps: DRAFT green, BRAID gold, SPLIT amber, STALL red.
+    var braid = state.braid || GW.freshBraid();
     var lamps = [
       ['DRAFT -38%', state.drafting, '#7bf1a8'],
+      ['BRAID x' + braid.level + ' +' + GW.braidValue(braid), braid.level > 0, '#ffd166'],
       ['PIP ' + state.pip.mode, state.pip.mode !== 'FORMATION', '#ffb703'],
       ['STALL', lead.stalled, '#ff5a4a']
     ];
     lamps.forEach(function (lamp, i) {
-      var lx = w * 0.36 + i * 150, ly = panelTop + 44;
+      var lx = w * 0.27 + i * 172, ly = panelTop + 44;
       ctx.fillStyle = lamp[1] ? lamp[2] : 'rgba(120,130,150,0.35)';
       ctx.beginPath(); ctx.arc(lx, ly, 9, 0, 7); ctx.fill();
       ctx.fillStyle = lamp[1] ? '#ffffff' : 'rgba(200,210,225,0.55)';
@@ -118,34 +120,46 @@
       ctx.fillText(lamp[0], lx + 15, ly + 5);
     });
 
-    // Yoke, turning with roll, in front of the centre gauges.
+    // Yoke, big and bottom-centre, turning with roll in front of the gauges.
+    ctx.fillStyle = '#232733';
+    ctx.fillRect(w / 2 - 15, h - 156, 30, 122);
     ctx.save();
-    ctx.translate(w / 2, h - 66);
+    ctx.translate(w / 2, h - 150);
     ctx.rotate(lead.roll * 0.7);
     ctx.strokeStyle = '#14161e';
-    ctx.lineWidth = 17;
+    ctx.lineWidth = 22;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(-104, -34);
-    ctx.quadraticCurveTo(-60, 26, 0, 22);
-    ctx.quadraticCurveTo(60, 26, 104, -34);
+    ctx.moveTo(-132, -46);
+    ctx.quadraticCurveTo(-74, 34, 0, 28);
+    ctx.quadraticCurveTo(74, 34, 132, -46);
     ctx.stroke();
-    ctx.strokeStyle = '#3d4356';
-    ctx.lineWidth = 9;
+    ctx.strokeStyle = '#4a5268';
+    ctx.lineWidth = 12;
     ctx.beginPath();
-    ctx.moveTo(-104, -34);
-    ctx.quadraticCurveTo(-60, 26, 0, 22);
-    ctx.quadraticCurveTo(60, 26, 104, -34);
+    ctx.moveTo(-132, -46);
+    ctx.quadraticCurveTo(-74, 34, 0, 28);
+    ctx.quadraticCurveTo(74, 34, 132, -46);
     ctx.stroke();
+    // Grip wraps at both ends.
+    ctx.strokeStyle = '#8a6a3a';
+    ctx.lineWidth = 15;
+    [-132, 132].forEach(function (gx) {
+      ctx.beginPath();
+      ctx.moveTo(gx, -46);
+      ctx.lineTo(gx * 0.88, -26);
+      ctx.stroke();
+    });
     ctx.fillStyle = '#8a6a3a';
-    ctx.beginPath(); ctx.arc(0, 22, 21, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 28, 27, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#ffd166';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.arc(0, 28, 27, 0, 7); ctx.stroke();
     ctx.fillStyle = '#ffd166';
-    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.font = 'bold 16px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('GW', 0, 27);
+    ctx.fillText('GW', 0, 34);
     ctx.restore();
-    ctx.fillStyle = '#232733';
-    ctx.fillRect(w / 2 - 13, h - 48, 26, 48);
 
     // Throttle quadrant on the right with a moving lever.
     var qx = w - 58, qy = panelTop + 210;

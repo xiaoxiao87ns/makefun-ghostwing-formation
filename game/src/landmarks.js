@@ -244,39 +244,108 @@
     });
   };
 
+  // The wake braid: two intertwining ribbons, gold and teal, woven between Pip
+  // and the lead aircraft while drafting. Strand thickness, wave amplitude and
+  // chevron size all grow with the braid level, so the banked value is visible
+  // in the world, not just on the HUD. A faint cone wash keeps the draft volume.
   GW.drawSlipstreamCone = function (ctx, cam, state) {
-    var pts = GW.slipstreamConePoints(state.pip);
-    var projected = pts.map(function (pt) {
-      return {
-        left: GW.project(cam, pt.lx, pt.cy, pt.lz),
-        right: GW.project(cam, pt.rxp, pt.cy, pt.rzp),
-        centre: GW.project(cam, pt.cx, pt.cy, pt.cz),
-        r: pt.r
-      };
-    }).filter(function (pt) { return pt.left && pt.right && pt.centre && pt.centre.depth > 25; });
-    if (projected.length < 2) return;
+    var pipScreen = GW.projectPlane(cam, state.pip);
+    if (!pipScreen) return;
+    // Lead anchor matches where main.js draws the lead aircraft (chase) or the
+    // cockpit nose, so the ribbon physically connects the two aircraft.
+    var leadAnchor = state.camera === 'cockpit'
+      ? { x: cam.width / 2, y: cam.height * 0.575 }
+      : {
+          x: cam.width * 0.47 + state.lead.roll * 46,
+          y: cam.height * 0.685 - state.lead.pitch * 90
+        };
+    var braid = state.braid || GW.freshBraid();
+    var level = braid.level;
     var active = state.drafting;
+    var dx = leadAnchor.x - pipScreen.x, dy = leadAnchor.y - pipScreen.y;
+    var dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist < 30) return;
+    var ux = dx / dist, uy = dy / dist;      // along the ribbon
+    var px = -uy, py = ux;                   // across the ribbon
+    var amp = 7 + level * 5;                 // weave amplitude grows per level
+    var strandWidth = 3.2 + level * 1.7;
+    var twists = 3.2;
+    var phase = state.time * 5;
+
+    // Faint draft wash under the strands.
     ctx.beginPath();
-    projected.forEach(function (pt, i) {
-      if (i === 0) ctx.moveTo(pt.left.x, pt.left.y); else ctx.lineTo(pt.left.x, pt.left.y);
-    });
-    for (var i = projected.length - 1; i >= 0; i--) {
-      ctx.lineTo(projected[i].right.x, projected[i].right.y);
-    }
+    ctx.moveTo(pipScreen.x + px * amp * 0.7, pipScreen.y + py * amp * 0.7);
+    ctx.lineTo(leadAnchor.x + px * amp * 1.5, leadAnchor.y + py * amp * 1.5);
+    ctx.lineTo(leadAnchor.x - px * amp * 1.5, leadAnchor.y - py * amp * 1.5);
+    ctx.lineTo(pipScreen.x - px * amp * 0.7, pipScreen.y - py * amp * 0.7);
     ctx.closePath();
-    ctx.fillStyle = active ? 'rgba(123,241,168,0.22)' : 'rgba(160,225,255,0.15)';
+    ctx.fillStyle = active ? 'rgba(123,241,168,0.13)' : 'rgba(160,225,255,0.08)';
     ctx.fill();
-    ctx.strokeStyle = active ? 'rgba(123,241,168,0.85)' : 'rgba(160,225,255,0.55)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    // Flow streaks running down the cone toward the lead aircraft.
-    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-    projected.forEach(function (pt, idx) {
-      if (idx === 0) return;
+
+    // Two strands, half a twist apart: gold and teal braiding around each other.
+    var strands = [
+      { colour: '#ffd166', offset: 0 },
+      { colour: '#12d6c3', offset: Math.PI }
+    ];
+    ctx.lineCap = 'round';
+    strands.forEach(function (strand) {
+      ctx.strokeStyle = strand.colour;
+      ctx.globalAlpha = active || level > 0 ? 0.95 : 0.45;
+      ctx.lineWidth = strandWidth;
       ctx.beginPath();
-      ctx.ellipse(pt.centre.x, pt.centre.y, pt.r * pt.centre.scale * 0.42,
-        pt.r * pt.centre.scale * 0.18, 0, 0, 7);
+      for (var i = 0; i <= 48; i++) {
+        var t = i / 48;
+        var wave = Math.sin(t * twists * Math.PI * 2 + phase + strand.offset) *
+          amp * (0.45 + 0.55 * t);
+        var x = pipScreen.x + dx * t + px * wave;
+        var y = pipScreen.y + dy * t + py * wave;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      // Bright core line so each strand reads at thumbnail size.
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.lineWidth = Math.max(1.2, strandWidth * 0.32);
+      ctx.beginPath();
+      for (var j = 0; j <= 48; j++) {
+        var tj = j / 48;
+        var wavej = Math.sin(tj * twists * Math.PI * 2 + phase + strand.offset) *
+          amp * (0.45 + 0.55 * tj);
+        var xj = pipScreen.x + dx * tj + px * wavej;
+        var yj = pipScreen.y + dy * tj + py * wavej;
+        if (j === 0) ctx.moveTo(xj, yj); else ctx.lineTo(xj, yj);
+      }
       ctx.stroke();
     });
+    ctx.globalAlpha = 1;
+
+    // Chevrons marching from Pip toward the lead: the draft direction, and a
+    // size cue for the level. One chevron per level plus a base pair.
+    var chevrons = 2 + level;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.6 + level * 0.5;
+    for (var c = 0; c < chevrons; c++) {
+      var ct = (c + 0.5) / chevrons;
+      var cx = pipScreen.x + dx * ct, cy = pipScreen.y + dy * ct;
+      var cs = 9 + level * 2.4;
+      ctx.beginPath();
+      ctx.moveTo(cx - ux * cs + px * cs * 0.85, cy - uy * cs + py * cs * 0.85);
+      ctx.lineTo(cx + ux * cs * 0.7, cy + uy * cs * 0.7);
+      ctx.lineTo(cx - ux * cs - px * cs * 0.85, cy - uy * cs - py * cs * 0.85);
+      ctx.stroke();
+    }
+
+    // Value pill at the ribbon midpoint when there is something to bank.
+    if (level > 0 && state.camera === 'chase') {
+      var mx = pipScreen.x + dx * 0.52, my = pipScreen.y + dy * 0.52;
+      var text = 'BRAID x' + level + ' +' + GW.braidValue(braid);
+      ctx.font = 'bold 19px system-ui, sans-serif';
+      var tw = ctx.measureText(text).width + 26;
+      ctx.fillStyle = 'rgba(10,14,28,0.82)';
+      GW.roundRectPath(ctx, mx - tw / 2, my - 34, tw, 30, 15); ctx.fill();
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#ffd166';
+      ctx.textAlign = 'center';
+      ctx.fillText(text, mx, my - 13);
+    }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

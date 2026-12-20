@@ -112,6 +112,94 @@
       ctx.fillStyle = '#c1272d';
       ctx.beginPath(); ctx.arc(s * 0.14, s * 0.3, s * 0.13, 0, 7); ctx.fill();
     }
+    // Detail pass: bolts, gauges, grain and clasps so parts read as hardware.
+    ctx.fillStyle = '#d7dde8';
+    function bolt(bx, by) {
+      ctx.beginPath(); ctx.arc(bx, by, s * 0.045, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(bx - s * 0.03, by); ctx.lineTo(bx + s * 0.03, by);
+      ctx.stroke();
+    }
+    if (part === 'fin') {
+      bolt(-s * 0.36, s * 0.24); bolt(s * 0.36, s * 0.24); bolt(0, -s * 0.34);
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.2, s * 0.28);
+      ctx.quadraticCurveTo(s * 0.05, -s * 0.18, s * 0.3, -s * 0.3);
+      ctx.stroke();
+    } else if (part === 'prop') {
+      bolt(-s * 0.09, -s * 0.09); bolt(s * 0.09, -s * 0.09);
+      bolt(-s * 0.09, s * 0.09); bolt(s * 0.09, s * 0.09);
+      ctx.fillStyle = '#ffd166';
+      ctx.save(); ctx.rotate(0.6);
+      ctx.fillRect(s * 0.5, -s * 0.13, s * 0.1, s * 0.26);
+      ctx.fillRect(-s * 0.6, -s * 0.13, s * 0.1, s * 0.26);
+      ctx.restore();
+    } else if (part === 'spar') {
+      ctx.strokeStyle = 'rgba(122,84,40,0.7)'; ctx.lineWidth = 2;
+      [-0.04, 0.03].forEach(function (off) {
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.6, off * s);
+        ctx.bezierCurveTo(-s * 0.2, off * s + 3, s * 0.2, off * s - 3, s * 0.6, off * s);
+        ctx.stroke();
+      });
+      bolt(-s * 0.5, 0); bolt(s * 0.5, 0);
+    } else if (part === 'winch') {
+      ctx.strokeStyle = '#d7dde8'; ctx.lineWidth = 3.4;
+      ctx.beginPath();
+      ctx.arc(s * 0.12, s * 0.02, s * 0.09, Math.PI * 0.2, Math.PI * 1.5);
+      ctx.stroke();
+      ctx.fillStyle = '#f4ead2';
+      ctx.font = 'bold ' + Math.round(s * 0.2) + 'px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('MAIL', 0, s * 0.42);
+    } else if (part === 'glass') {
+      bolt(-s * 0.44, s * 0.3); bolt(s * 0.44, s * 0.3); bolt(0, s * 0.3);
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(s * 0.16, -s * 0.36); ctx.lineTo(s * 0.3, s * 0.1);
+      ctx.stroke();
+    } else if (part === 'tank') {
+      ctx.strokeStyle = '#5a4632'; ctx.lineWidth = s * 0.07;
+      [-0.36, 0.44].forEach(function (off) {
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.36, off * s); ctx.lineTo(s * 0.36, off * s);
+        ctx.stroke();
+      });
+      ctx.fillStyle = '#f4ead2';
+      ctx.beginPath(); ctx.arc(s * 0.18, -s * 0.32, s * 0.11, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#c1272d'; ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(s * 0.18, -s * 0.32); ctx.lineTo(s * 0.24, -s * 0.39);
+      ctx.stroke();
+    } else if (part === 'coil') {
+      ctx.strokeStyle = '#ffe98a'; ctx.lineWidth = 2.6;
+      [[-0.52, -0.4], [0.52, -0.34], [0.46, 0.44]].forEach(function (pt) {
+        ctx.beginPath();
+        ctx.moveTo(pt[0] * s, pt[1] * s);
+        ctx.lineTo(pt[0] * s + 6, pt[1] * s + 9);
+        ctx.lineTo(pt[0] * s + 1, pt[1] * s + 10);
+        ctx.lineTo(pt[0] * s + 8, pt[1] * s + 20);
+        ctx.stroke();
+      });
+    } else if (part === 'patch') {
+      bolt(-s * 0.44, -s * 0.32); bolt(s * 0.44, -s * 0.32);
+      bolt(-s * 0.44, s * 0.32); bolt(s * 0.44, s * 0.32);
+    } else if (part === 'tab') {
+      bolt(-s * 0.42, s * 0.36); bolt(0, s * 0.36); bolt(s * 0.42, s * 0.36);
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.34, s * 0.18); ctx.lineTo(s * 0.4, -s * 0.24);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#c9a44a';
+      ctx.fillRect(s * 0.3, -s * 0.08, s * 0.14, s * 0.16);
+      ctx.strokeStyle = 'rgba(90,58,42,0.8)'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.3, -s * 0.44); ctx.lineTo(-s * 0.3, s * 0.44);
+      ctx.stroke();
+    }
     ctx.restore();
   };
 
@@ -133,17 +221,17 @@
       ctx.fillStyle = '#9fc3e8';
       ctx.font = 'bold 13.5px system-ui, sans-serif';
       ctx.fillText('gates ' + rec.gates + '/6 splits ' + rec.splits +
-        ' cargo +' + rec.cargo + ' land +' + rec.landing +
-        ' fuel ' + GW.fmt(rec.fuel, 0) + 'L', x + 196, sy);
+        ' cargo +' + rec.cargo +
+        ' medals ' + GW.medalCountForRegion(rec) + '/12', x + 196, sy);
       ctx.fillStyle = rec.stamp === 'LOST' ? '#ff5a4a' : '#7bf1a8';
       ctx.font = 'bold 13.5px system-ui, sans-serif';
       ctx.textAlign = 'right';
       ctx.fillText(rec.stamp || '', x + w - 24, sy);
       ctx.textAlign = 'left';
-      sy += 29;
+      sy += 26;
     });
     // Score arithmetic.
-    sy += 10;
+    sy += 6;
     ctx.strokeStyle = 'rgba(255,255,255,0.25)';
     ctx.beginPath(); ctx.moveTo(x + 24, sy - 14); ctx.lineTo(x + w - 24, sy - 14); ctx.stroke();
     GW.ledgerLines(state.ledger).forEach(function (line, i, arr) {
@@ -160,7 +248,7 @@
       ctx.font = last ? 'bold 25px system-ui, sans-serif' : 'bold 16.5px system-ui, sans-serif';
       ctx.fillText(line[2], x + w - 24, sy);
       ctx.textAlign = 'left';
-      sy += last ? 32 : 26.5;
+      sy += last ? 30 : 23.5;
     });
     return sy;
   };
@@ -219,8 +307,8 @@
     ctx.fillText('Draft your wingman to save fuel, or split through twin gates to score double', w / 2, 132);
     ctx.fillStyle = '#bfe3ff';
     ctx.font = 'bold 18px system-ui, sans-serif';
-    ctx.fillText('Pip flies formation ahead-right. Her slipstream cone cuts your burn 38%.', w / 2, 164);
-    ctx.fillText('At 16 split calls the gate forks gold + teal: form up for +100, split for +250.', w / 2, 192);
+    ctx.fillText('Pip flies formation ahead-right. Draft her wake braid: burn -38%, braid weaves to x5.', w / 2, 164);
+    ctx.fillText('At 16 split calls: form up +100 and keep weaving, or split +250 and bank braid +50 a level.', w / 2, 192);
     ctx.fillStyle = '#7bf1a8';
     ctx.font = 'bold 27px system-ui, sans-serif';
     ctx.fillText('PRESS ENTER TO FLY  ·  M FOR ROUTE CHART', w / 2, 236);

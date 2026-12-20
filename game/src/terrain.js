@@ -194,25 +194,61 @@
     ];
     if (corners.some(function (p) { return !p; })) return;
     poly(ctx, corners, '#2c2f36');
-    // Centreline dashes and threshold bars.
+    // Pale apron outline so the strip reads as one big slab from the cockpit.
+    ctx.strokeStyle = 'rgba(246,242,228,0.85)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    corners.forEach(function (p, i) {
+      if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+    });
+    ctx.closePath(); ctx.stroke();
+    // Threshold bars: eight white stripes across the near end.
     ctx.fillStyle = '#f6f2e4';
+    for (var bar = 0; bar < 8; bar++) {
+      var bx = runway.x - runway.width / 2 + 5 + bar * (runway.width - 10) / 7;
+      var barPts = [
+        GW.project(cam, bx - 1.8, 0.4, runway.z + 8),
+        GW.project(cam, bx + 1.8, 0.4, runway.z + 8),
+        GW.project(cam, bx + 1.8, 0.4, runway.z + 44),
+        GW.project(cam, bx - 1.8, 0.4, runway.z + 44)
+      ];
+      if (barPts.every(function (p) { return p; })) poly(ctx, barPts, '#f6f2e4');
+    }
+    // Centreline dashes.
     for (var i = 0; i < 9; i++) {
-      var z = runway.z + 24 + i * 36;
-      var a = GW.project(cam, runway.x - 1.6, 0.4, z);
-      var b = GW.project(cam, runway.x + 1.6, 0.4, z + 17);
+      var z = runway.z + 64 + i * 36;
+      var a = GW.project(cam, runway.x - 1.8, 0.4, z);
+      var b = GW.project(cam, runway.x + 1.8, 0.4, z + 18);
       if (a && b) ctx.fillRect(Math.min(a.x, b.x), Math.min(a.y, b.y),
         Math.max(2, Math.abs(b.x - a.x)), Math.max(2, Math.abs(b.y - a.y)));
     }
-    // Approach lights: a row of gold lamps either side, pulsing toward the strip.
-    for (var lamp = 0; lamp < 8; lamp++) {
-      var lz = runway.z - 90 + lamp * 52;
+    // Approach lights: a sequenced centreline row running out from the threshold
+    // toward the aircraft, plus gold edge lamps either side of the strip.
+    for (var seq = 0; seq < 9; seq++) {
+      var sz = runway.z - 24 - seq * 36;
+      var sp = GW.project(cam, runway.x, 1.4, sz);
+      if (!sp) continue;
+      var flash = 0.45 + 0.55 * Math.max(0, Math.sin(state.time * 6 - seq * 0.9));
+      ctx.fillStyle = 'rgba(255,255,255,' + flash.toFixed(2) + ')';
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, Math.max(3, sp.scale * 2.6), 0, 7);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,207,86,0.8)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(sp.x - Math.max(7, sp.scale * 7), sp.y);
+      ctx.lineTo(sp.x + Math.max(7, sp.scale * 7), sp.y);
+      ctx.stroke();
+    }
+    for (var lamp = 0; lamp < 10; lamp++) {
+      var lz = runway.z - 60 + lamp * 52;
       [-1, 1].forEach(function (side) {
-        var p = GW.project(cam, runway.x + side * (runway.width / 2 + 5), 1.6, lz);
+        var p = GW.project(cam, runway.x + side * (runway.width / 2 + 6), 1.8, lz);
         if (!p) return;
         var pulse = 0.65 + 0.35 * Math.sin(state.time * 5 - lamp * 0.8);
         ctx.fillStyle = 'rgba(255,207,86,' + pulse.toFixed(2) + ')';
         ctx.beginPath();
-        ctx.arc(p.x, p.y, Math.max(2.2, p.scale * 1.7), 0, 7);
+        ctx.arc(p.x, p.y, Math.max(3.2, p.scale * 2.8), 0, 7);
         ctx.fill();
       });
     }

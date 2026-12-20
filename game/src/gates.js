@@ -6,8 +6,11 @@
 
   // Build one region course from a seed. Gates wind left and right so turns matter,
   // altitudes step up and down so throttle and pitch matter.
-  GW.buildCourse = function (regionIndex) {
+  // layout (optional) is a sortie gate layout: which two gates fork into twins.
+  // Defaults to the classic fork at gates 2 and 5.
+  GW.buildCourse = function (regionIndex, layout) {
     var region = GW.regionAt(regionIndex);
+    var splitIndexes = layout ? layout.splitGateIndexes : GW.CONFIG.splitGateIndexes;
     var rng = GW.makeRng(20261220 + regionIndex * 7919);
     var gates = [];
     var x = 0, z = 0;
@@ -16,7 +19,7 @@
       x += rng.range(-155, 155);
       x = GW.clamp(x, -380, 380);
       var y = 108 + Math.sin(i * 1.7 + regionIndex) * 30 + rng.range(-12, 12);
-      var isSplit = GW.CONFIG.splitGateIndexes.indexOf(i) >= 0;
+      var isSplit = splitIndexes.indexOf(i) >= 0;
       gates.push({
         index: i, x: x, y: Math.max(62, y), z: z,
         split: isSplit,
@@ -37,10 +40,13 @@
     }
     var last = gates[gates.length - 1];
     var runway = {
-      x: last.x * 0.4, z: last.z + 720, heading: 0, length: 340, width: 44,
+      x: last.x * 0.4, z: last.z + 720, heading: 0, length: 380, width: 66,
       name: region.name + ' strip'
     };
-    return { region: region, gates: gates, targets: targets, runway: runway, length: runway.z + 200 };
+    return {
+      region: region, gates: gates, targets: targets, runway: runway,
+      length: runway.z + 200, splitGateIndexes: splitIndexes.slice()
+    };
   };
 
   GW.totalGates = function () { return GW.REGIONS.length * GW.CONFIG.gatesPerRegion; };

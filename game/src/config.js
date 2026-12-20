@@ -6,8 +6,11 @@
   GW.CONFIG = {
     title: 'GHOSTWING FORMATION',
     tagline: 'Draft your wingman to save fuel, or split through twin gates to score double',
-    counts: { gates: 48, regions: 8, splitCalls: 16, cargoDrops: 12, upgrades: 10 },
-    countsLine: '48 GATES  ·  8 REGIONS  ·  16 SPLIT CALLS  ·  12 CARGO DROPS  ·  10 UPGRADES',
+    counts: {
+      gates: 48, regions: 8, splitCalls: 16, cargoDrops: 12, upgrades: 10,
+      medals: 96, sorties: 1152
+    },
+    countsLine: '48 GATES · 8 REGIONS · 16 SPLIT CALLS · 96 MEDALS · 1,152 SORTIES · 12 CARGO DROPS · 10 UPGRADES',
     gatesPerRegion: 6,
     splitGateIndexes: [1, 4],          // gates 2 and 5 of every region fork into twins
     gateRadius: 46,                    // generous threading radius, metres

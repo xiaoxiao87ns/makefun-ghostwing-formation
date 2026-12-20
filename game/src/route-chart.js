@@ -5,7 +5,7 @@
   'use strict';
   var GW = root.GW = root.GW || {};
 
-  function vignette(ctx, region, x, y, w, h, done, current) {
+  function vignette(ctx, region, x, y, w, h, done, current, record) {
     // Sky.
     var grad = ctx.createLinearGradient(0, y, 0, y + h);
     grad.addColorStop(0, region.skyTop);
@@ -25,7 +25,7 @@
       ctx.lineWidth = 7;
       ctx.beginPath();
       for (var ax = 0; ax <= w; ax += 14) {
-        var ay = y + 22 + Math.sin(ax * 0.05) * 9;
+        var ay = y + 38 + Math.sin(ax * 0.05) * 8;
         if (ax === 0) ctx.moveTo(x + ax, ay); else ctx.lineTo(x + ax, ay);
       }
       ctx.stroke();
@@ -70,16 +70,59 @@
     }
     // Landmark icon.
     drawIcon(ctx, region, x + w * 0.5, y + h * 0.8, h * 0.42);
+    // The formation in miniature: twin split gates, both aircraft, braid link.
+    var goldX = x + w * 0.40, goldY = y + 62, tealX = x + w * 0.76, tealY = y + 50;
+    ctx.strokeStyle = '#ffb703'; ctx.lineWidth = 4.5;
+    ctx.beginPath(); ctx.arc(goldX, goldY, 27, 0, 7); ctx.stroke();
+    ctx.strokeStyle = '#12d6c3';
+    ctx.beginPath(); ctx.arc(tealX, tealY, 27, 0, 7); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(goldX, goldY, 23, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(tealX, tealY, 23, 0, 7); ctx.stroke();
+    var leadMiniX = x + w * 0.24, leadMiniY = y + 84;
+    var pipMiniX = x + w * 0.60, pipMiniY = y + 66;
+    // Braid strands between the minis.
+    ['#ffd166', '#12d6c3'].forEach(function (colour, si) {
+      ctx.strokeStyle = colour; ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      for (var bi = 0; bi <= 20; bi++) {
+        var bt = bi / 20;
+        var bx2 = leadMiniX + (pipMiniX - leadMiniX) * bt;
+        var by2 = leadMiniY + (pipMiniY - leadMiniY) * bt +
+          Math.sin(bt * Math.PI * 5 + si * Math.PI) * 5;
+        if (bi === 0) ctx.moveTo(bx2, by2); else ctx.lineTo(bx2, by2);
+      }
+      ctx.stroke();
+    });
+    GW.drawAircraft(ctx, leadMiniX, leadMiniY, 82, -0.1, 0, GW.PAINT.lead, 3.1, '');
+    GW.drawAircraft(ctx, pipMiniX, pipMiniY, 62, 0.12, 0, GW.PAINT.pip, 4.2, '');
     ctx.restore();
+    // Medal dots: 12 checks for this region, gold when earned.
+    var medals = GW.medalsForRegion(record);
+    medals.forEach(function (medal, mi) {
+      var mx = x + 16 + mi * 17, my = y + 18;
+      if (medal.earned) {
+        ctx.fillStyle = '#ffd166';
+        ctx.beginPath(); ctx.arc(mx, my, 6.4, 0, 7); ctx.fill();
+        ctx.fillStyle = '#8a6a3a';
+        ctx.beginPath(); ctx.arc(mx, my, 2.8, 0, 7); ctx.fill();
+      } else {
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(mx, my, 5.6, 0, 7); ctx.stroke();
+      }
+    });
     // Frame and state.
     ctx.strokeStyle = current ? '#ffd166' : done ? '#7bf1a8' : 'rgba(255,255,255,0.35)';
     ctx.lineWidth = current ? 4 : 2;
     GW.roundRectPath(ctx, x, y, w, h, 12); ctx.stroke();
     if (done) {
+      ctx.fillStyle = 'rgba(8,20,14,0.72)';
+      GW.roundRectPath(ctx, x + w - 104, y + h - 32, 94, 24, 8); ctx.fill();
       ctx.fillStyle = '#7bf1a8';
-      ctx.font = 'bold 17px system-ui, sans-serif';
+      ctx.font = 'bold 15px system-ui, sans-serif';
       ctx.textAlign = 'right';
-      ctx.fillText('FLOWN ✓', x + w - 10, y + 24);
+      ctx.fillText('FLOWN ✓', x + w - 18, y + h - 15);
     }
   }
 
@@ -210,33 +253,37 @@
     ctx.fillText('GHOSTWING FORMATION - ROUTE CHART', w / 2, 74);
     ctx.fillStyle = '#dbeafe';
     ctx.font = 'bold 18px system-ui, sans-serif';
-    ctx.fillText('8 regions · 6 gates each · twin split calls at gates 2 and 5 · cargo rings on marked legs',
-      w / 2, 104);
+    ctx.fillText('8 regions · 6 gates each · 96 medals (12 checks per region) · ' +
+      '1,152 sorties = 8 regions x 6 winds x 4 loads x 6 gate layouts', w / 2, 104);
 
     var cardW = (w - 52 - 5 * 16) / 4, cardH = 218;
     GW.REGIONS.forEach(function (region, i) {
       var col = i % 4, row = Math.floor(i / 4);
       var x = 42 + col * (cardW + 16), y = 126 + row * (cardH + 62);
-      vignette(ctx, region, x, y, cardW, cardH, i < state.regionIndex, i === state.regionIndex);
+      var record = state.ledger.regions[i] || null;
+      vignette(ctx, region, x, y, cardW, cardH, i < state.regionIndex,
+        i === state.regionIndex, record);
       ctx.textAlign = 'left';
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 20px system-ui, sans-serif';
       ctx.fillText((i + 1) + '. ' + region.name, x + 4, y + cardH + 26);
       ctx.fillStyle = '#9fc3e8';
       ctx.font = 'bold 13.5px system-ui, sans-serif';
-      ctx.fillText(region.weather + ' · cargo x' + region.cargo, x + 4, y + cardH + 47);
+      var sortie = GW.tourSortie(i);
+      ctx.fillText(region.weather + ' · medals ' +
+        GW.medalCountForRegion(record) + '/12 · ' + sortie.id, x + 4, y + cardH + 47);
       // Gate / split / cargo marks along the card foot.
       for (var g = 0; g < 6; g++) {
         var gx = x + cardW - 100 + g * 16.5;
-        var isSplit = GW.CONFIG.splitGateIndexes.indexOf(g) >= 0;
+        var isSplit = sortie.layout.splitGateIndexes.indexOf(g) >= 0;
         if (isSplit) {
           ctx.fillStyle = '#ffb703';
-          ctx.beginPath(); ctx.arc(gx - 4, y + cardH + 42, 5.5, 0, 7); ctx.fill();
+          ctx.beginPath(); ctx.arc(gx - 4, y + cardH + 20, 5.5, 0, 7); ctx.fill();
           ctx.fillStyle = '#12d6c3';
-          ctx.beginPath(); ctx.arc(gx + 5, y + cardH + 42, 5.5, 0, 7); ctx.fill();
+          ctx.beginPath(); ctx.arc(gx + 5, y + cardH + 20, 5.5, 0, 7); ctx.fill();
         } else {
           ctx.strokeStyle = '#ffb703'; ctx.lineWidth = 2.6;
-          ctx.beginPath(); ctx.arc(gx, y + cardH + 42, 6, 0, 7); ctx.stroke();
+          ctx.beginPath(); ctx.arc(gx, y + cardH + 20, 6, 0, 7); ctx.stroke();
         }
       }
       // Flight path dashes between cards.
@@ -252,26 +299,20 @@
       }
     });
 
-    // Both aircraft parked on the current region card.
+    // Current region tag (both aircraft already fly on every card).
     var curCol = state.regionIndex % 4, curRow = Math.floor(state.regionIndex / 4);
-    var ax = 42 + curCol * (cardW + 16) + cardW * 0.34;
-    var ay = 126 + curRow * (cardH + 62) + 96;
-    GW.drawAircraft(ctx, ax, ay, 132, -0.12, 0, GW.PAINT.lead, state.time * 18, 'YOU');
-    GW.drawAircraft(ctx, ax + cardW * 0.42, ay - 20, 100, 0.14, 0, GW.PAINT.pip, state.time * 19, 'PIP');
-    // Slipstream dashed link between them.
-    ctx.strokeStyle = 'rgba(123,241,168,0.85)';
-    ctx.lineWidth = 3;
-    ctx.setLineDash([8, 6]);
-    ctx.beginPath();
-    ctx.moveTo(ax + 52, ay - 8);
-    ctx.lineTo(ax + cardW * 0.42 - 40, ay - 30);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    var tagX = 42 + curCol * (cardW + 16) + cardW - 10;
+    var tagY = 126 + curRow * (cardH + 62) + cardH - 12;
+    ctx.fillStyle = '#ffd166';
+    ctx.font = 'bold 16px system-ui, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('YOU + PIP HERE', tagX, tagY);
 
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffe1a8';
     ctx.font = 'bold 17px system-ui, sans-serif';
-    ctx.fillText('Gold + teal pair = split call · ring = gate · M or ENTER to fly', w / 2, h - 92);
+    ctx.fillText('Gold + teal rings = split call · gold dots = medals earned ' +
+      '(' + GW.medalsEarned(state.ledger) + '/96) · M or ENTER to fly', w / 2, h - 92);
     GW.drawCountsStrip(ctx, cam);
   };
 })(typeof window !== 'undefined' ? window : globalThis);
