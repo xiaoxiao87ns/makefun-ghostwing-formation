@@ -37,4 +37,4 @@ copyTree('screenshots');
 const dossier = buildDossier(outputDir, caps);
 writeFileSync(join(outputDir, 'dossier.json'), dossier);
 console.log(`wrote dossier.json (${dossier.length} bytes) in ${outputDir}`);
-console.log('GHOSTWING FORMATION: 48 gates, 8 regions, 16 split calls, 12 cargo drops, 10 upgrades');
+console.log('GHOSTWING FORMATION: 48 gates, 8 regions, 16 split calls, 96 medals, 1,152 sorties, 12 cargo drops, 10 upgrades');

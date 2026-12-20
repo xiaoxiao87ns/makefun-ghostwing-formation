@@ -8,7 +8,8 @@ import vm from 'node:vm';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const logicFiles = [
-  'config.js', 'rng.js', 'regions.js', 'gates.js', 'split-calls.js',
+  'config.js', 'rng.js', 'regions.js', 'braid.js', 'medals.js', 'sorties.js',
+  'gates.js', 'split-calls.js',
   'upgrades.js', 'score.js', 'flight-model.js', 'slipstream.js',
   'wingman-ai.js', 'storm.js', 'cargo.js', 'landing.js', 'state.js'
 ];
@@ -36,14 +37,21 @@ check('counts: 8 regions', GW.REGIONS.length === 8);
 check('counts: 16 split calls', GW.totalSplitCalls() === 16);
 check('counts: 12 cargo drops', GW.totalCargoDrops() === 12, `sum=${GW.totalCargoDrops()}`);
 check('counts: 10 upgrades', GW.UPGRADES.length === 10);
+check('counts: 96 medals', GW.totalMedals() === 96 && GW.CONFIG.counts.medals === 96,
+  `${GW.REGIONS.length} regions x ${GW.medalsPerRegion()} checks`);
+check('counts: 1,152 sorties', GW.totalSorties() === 1152 && GW.CONFIG.counts.sorties === 1152,
+  `8 x ${GW.SORTIE_WINDS.length} winds x ${GW.SORTIE_LOADS.length} loads x ${GW.SORTIE_LAYOUTS.length} layouts`);
 for (let r = 0; r < 8; r++) {
-  const course = GW.buildCourse(r);
+  const sortie = GW.tourSortie(r);
+  const course = GW.buildCourse(r, sortie.layout);
   const splits = course.gates.filter((g) => g.split).length;
-  if (course.gates.length !== 6 || splits !== 2) {
-    check(`region ${r} course shape`, false, `gates=${course.gates.length} splits=${splits}`);
+  const forkAt = course.gates.filter((g) => g.split).map((g) => g.index);
+  if (course.gates.length !== 6 || splits !== 2 ||
+      JSON.stringify(forkAt) !== JSON.stringify(sortie.layout.splitGateIndexes)) {
+    check(`region ${r} course shape`, false, `gates=${course.gates.length} splits=${splits} forkAt=${forkAt}`);
   }
 }
-check('every region: 6 gates, split forks at gates 2 and 5', true);
+check('every region: 6 gates, twin forks at its sortie layout gates', true);
 
 // --- Draft arithmetic: exactly 38% less burn inside the cone. ---
 const plain = GW.burnPerMin(0.66, false, GW.freshMods());
@@ -184,6 +192,108 @@ check('draft saving is 38%', near(1 - drafting / plain, 0.38));
     lastChoices.length < 3);
 }
 
+// --- Wake braid: builds in draft, holds without decay, banks +50 a level. ---
+{
+  const braid = GW.freshBraid();
+  for (let t = 0; t < 60 * 19; t++) GW.stepBraid(braid, true, 1 / 60);
+  check('braid weaves to x3 after 18 s of drafting', braid.level === 3,
+    `level=${braid.level} value=${GW.braidValue(braid)}`);
+  for (let t = 0; t < 60 * 30; t++) GW.stepBraid(braid, false, 1 / 60);
+  check('braid holds with no decay when not drafting', braid.level === 3);
+  check('braid label prices the bank', GW.braidLabel(braid) === 'BRAID x3 - BANK ON SPLIT +150',
+    GW.braidLabel(braid));
+  const banked = GW.bankBraid(braid);
+  check('banking pays +50 per level and resets', banked === 150 && braid.level === 0 &&
+    braid.bankedTotal === 150 && braid.banks === 1);
+  for (let t = 0; t < 60 * 90; t++) GW.stepBraid(braid, true, 1 / 60);
+  check('braid caps at x5', braid.level === 5 && GW.braidValue(braid) === 250);
+  check('banking an empty braid pays 0, never negative',
+    GW.bankBraid(GW.freshBraid()) === 0);
+  // Forecast chains carry the live braid level.
+  const forecast = GW.splitForecast({
+    lead: { throttle: 0.70 }, fuel: 41, mods: GW.freshMods(),
+    braid: { level: 3, progress: 0.5 }, sortie: GW.tourSortie(0)
+  });
+  check('forecast chain 1 prices form-up braid growth',
+    forecast.chain1 === '1 FORM UP -> keep draft -38% -> braid x3 to x4 -> burn 2.0 L/min',
+    forecast.chain1);
+  check('forecast chain 2 prices the split bank',
+    forecast.chain2 === '2 SPLIT -> twin gates +250 -> bank braid +150 -> rejoin 340 m',
+    forecast.chain2);
+}
+
+// --- Braid in the real state machine: form-up holds, won split banks. ---
+{
+  const state = GW.newGame();
+  state.phase = 'flying';
+  state.braid.level = 3;
+  // Form up through the fork: braid must hold, nothing banked.
+  GW.resolveGate(state, {
+    gate: state.course.gates[1], leadSide: 'gold', pipSide: 'gold', leadDist: 20
+  });
+  check('form-up holds the braid, banks nothing',
+    state.braid.level === 3 && state.ledger.braidPoints === 0);
+  // Win the next split: braid banks into the ledger and the region record.
+  const splitGate = state.course.gates[4];
+  GW.resolveGate(state, {
+    gate: splitGate, leadSide: 'gold', pipSide: 'teal', leadDist: 18
+  });
+  check('won split banks braid +150 into ledger and record',
+    state.ledger.braidPoints === 150 && state.regionRecord.braidBanked === 150 &&
+    state.braid.level === 0);
+  check('medal record tracks gate hits and split wins',
+    state.regionRecord.gateHits[1] && state.regionRecord.gateHits[4] &&
+    state.regionRecord.splitWins[0] === false && state.regionRecord.splitWins[1] === true);
+}
+
+// --- Medals: 12 named checks per region, tally from real records. ---
+{
+  check('12 medal checks defined', GW.MEDAL_CHECKS.length === 12,
+    GW.MEDAL_CHECKS.map((c) => c.id).join(','));
+  const perfect = {
+    gateHits: [true, true, true, true, true, true], splitWins: [true, true],
+    cargoHits: 2, landing: 270, braidBanked: 200, bestCentre: 31
+  };
+  check('perfect region earns 12/12 medals', GW.medalCountForRegion(perfect) === 12);
+  check('unflown region earns 0 medals', GW.medalCountForRegion(null) === 0);
+  const partial = {
+    gateHits: [true, true, false, true, true, false], splitWins: [true, false],
+    cargoHits: 0, landing: 150, braidBanked: 0, bestCentre: 10
+  };
+  check('partial region earns exactly its met checks',
+    GW.medalCountForRegion(partial) === 5,
+    GW.medalsForRegion(partial).filter((m) => m.earned).map((m) => m.id).join(','));
+  const ledger = { regions: [perfect, partial] };
+  check('tour medal tally sums region records', GW.medalsEarned(ledger) === 17);
+}
+
+// --- Sorties: every axis real, generator covers the full 1,152. ---
+{
+  const ids = new Set();
+  for (let r = 0; r < 8; r++) for (let w = 0; w < 6; w++)
+    for (let l = 0; l < 4; l++) for (let g = 0; g < 6; g++) {
+      ids.add(GW.sortieVariant(r, w, l, g).id);
+    }
+  check('sortie generator yields 1,152 unique variants', ids.size === 1152);
+  check('every layout forks exactly two distinct gates',
+    GW.SORTIE_LAYOUTS.every((layout) =>
+      layout.splitGateIndexes.length === 2 &&
+      layout.splitGateIndexes[0] !== layout.splitGateIndexes[1] &&
+      layout.splitGateIndexes.every((i) => i >= 0 && i < 6)));
+  check('wind and load axes carry real effects',
+    GW.SORTIE_WINDS.every((w) => w.factor > 0) &&
+    GW.SORTIE_LOADS.every((l) => l.fuelBonus >= 0 && l.burnFactor > 0));
+  const state = GW.newGame();
+  check('tour sortie is wired into region 1',
+    state.sortie.id === 'R1-W1-L1-G1' &&
+    state.fuel === GW.CONFIG.fuelCapacity + state.sortie.load.fuelBonus,
+    state.sortie.label);
+  const layoutCourse = GW.buildCourse(2, GW.SORTIE_LAYOUTS[2]);
+  check('layout moves the twin forks in the built course',
+    layoutCourse.gates[2].split && layoutCourse.gates[5].split &&
+    !layoutCourse.gates[1].split && !layoutCourse.gates[4].split);
+}
+
 // --- Determinism: same seed, same course, every run. ---
 {
   const a = JSON.stringify(GW.buildCourse(4));
@@ -295,6 +405,12 @@ check('draft saving is 38%', near(1 - drafting / plain, 0.38));
     `${upgradesChosen} choices, owned=${state.ownedUpgrades.join(',')}`);
   check('final score is positive and arithmetic holds',
     GW.ledgerTotal(state.ledger) > 0, `score=${GW.ledgerTotal(state.ledger)}`);
+  check('tour earns medals from real region records',
+    GW.medalsEarned(state.ledger) > 24 && GW.medalsEarned(state.ledger) <= 96,
+    `${GW.medalsEarned(state.ledger)}/96 medals`);
+  check('braid never went negative on a form-up tour',
+    state.braid.level >= 0 && state.ledger.braidPoints >= 0,
+    `braid x${state.braid.level} held, banked +${state.ledger.braidPoints}`);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
