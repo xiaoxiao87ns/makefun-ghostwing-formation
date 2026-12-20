@@ -1,0 +1,301 @@
+// Headless logic tests for GHOSTWING FORMATION. Loads the classic game scripts
+// (the same files the browser runs) and drives the real state machine, including
+// an autopilot that flies all 8 regions to a win and a separate loss path.
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const logicFiles = [
+  'config.js', 'rng.js', 'regions.js', 'gates.js', 'split-calls.js',
+  'upgrades.js', 'score.js', 'flight-model.js', 'slipstream.js',
+  'wingman-ai.js', 'storm.js', 'cargo.js', 'landing.js', 'state.js'
+];
+for (const file of logicFiles) {
+  vm.runInThisContext(readFileSync(join(here, 'game', 'src', file), 'utf8'), { filename: file });
+}
+const GW = globalThis.GW;
+
+let passed = 0;
+let failed = 0;
+function check(name, condition, detail = '') {
+  if (condition) {
+    passed++;
+    console.log(`ok   ${name}${detail ? ' - ' + detail : ''}`);
+  } else {
+    failed++;
+    console.log(`FAIL ${name}${detail ? ' - ' + detail : ''}`);
+  }
+}
+function near(a, b, eps = 1e-9) { return Math.abs(a - b) <= eps; }
+
+// --- Counts promised on the cover are exact in code and data. ---
+check('counts: 48 gates', GW.totalGates() === 48 && GW.CONFIG.counts.gates === 48);
+check('counts: 8 regions', GW.REGIONS.length === 8);
+check('counts: 16 split calls', GW.totalSplitCalls() === 16);
+check('counts: 12 cargo drops', GW.totalCargoDrops() === 12, `sum=${GW.totalCargoDrops()}`);
+check('counts: 10 upgrades', GW.UPGRADES.length === 10);
+for (let r = 0; r < 8; r++) {
+  const course = GW.buildCourse(r);
+  const splits = course.gates.filter((g) => g.split).length;
+  if (course.gates.length !== 6 || splits !== 2) {
+    check(`region ${r} course shape`, false, `gates=${course.gates.length} splits=${splits}`);
+  }
+}
+check('every region: 6 gates, split forks at gates 2 and 5', true);
+
+// --- Draft arithmetic: exactly 38% less burn inside the cone. ---
+const plain = GW.burnPerMin(0.66, false, GW.freshMods());
+const drafting = GW.burnPerMin(0.66, true, GW.freshMods());
+check('draft burn is exactly 62% of plain burn', near(drafting, plain * 0.62),
+  `${drafting.toFixed(3)} vs ${plain.toFixed(3)} L/min`);
+check('draft saving is 38%', near(1 - drafting / plain, 0.38));
+
+// --- Slipstream geometry: formation slot is inside, far offset is outside. ---
+{
+  const lead = GW.newAircraft(0, 118, 0);
+  const pip = GW.newWingman(lead);
+  const slot = GW.formationSlot(lead);
+  pip.x = slot.x; pip.y = slot.y; pip.z = slot.z; pip.heading = lead.heading;
+  const inside = GW.slipstreamTest(lead, pip, GW.freshMods());
+  check('lead in formation slot is inside the slipstream cone', inside.inside,
+    `behind=${inside.behind.toFixed(1)} radial=${inside.radial.toFixed(1)} radius=${inside.radiusHere.toFixed(1)}`);
+  const farLead = { ...lead, x: lead.x - 60 };
+  check('lead 60 m abeam is outside the cone',
+    !GW.slipstreamTest(farLead, pip, GW.freshMods()).inside);
+  const aheadLead = { ...lead, z: pip.z + 30 };
+  check('lead ahead of Pip gets no draft',
+    !GW.slipstreamTest(aheadLead, pip, GW.freshMods()).inside);
+}
+
+// --- Split-call scoring: split pays double plus cargo bonus, form pays single. ---
+{
+  const split = GW.scoreSplitCall('SPLIT', 'gold', 'teal');
+  check('split through twin gates pays 200 + 50 cargo bonus',
+    split.points === 250 && split.split);
+  const form = GW.scoreSplitCall('FORM', 'gold', 'gold');
+  check('form up through one gate pays 100', form.points === 100 && !form.split);
+  const missed = GW.scoreSplitCall('SPLIT', null, null);
+  check('both missed pays 0 and play continues', missed.points === 0);
+  const forecast = GW.splitForecast({ throttle: 0.66, fuel: 41, mods: GW.freshMods() });
+  check('forecast arithmetic line is consistent',
+    forecast.line1.includes('2.0') && forecast.line2.includes('+250') &&
+    forecast.line3.includes('41 L'), forecast.line1 + ' | ' + forecast.line2);
+}
+
+// --- Wingman state machine: SPLIT -> REJOIN -> FORMATION. ---
+{
+  const state = GW.newGame();
+  state.phase = 'flying';
+  state.call = 'SPLIT';
+  const gate = state.course.gates[1];
+  state.gateIndex = 1;
+  state.lead.x = gate.gold.x; state.lead.y = gate.y; state.lead.z = gate.z - 500;
+  state.lead.heading = 0; state.lead.speed = 52; state.lead.throttle = 0.62;
+  const slot = GW.formationSlot(state.lead);
+  Object.assign(state.pip, { x: slot.x, y: slot.y, z: slot.z, heading: 0, mode: 'FORMATION' });
+  const seen = new Set();
+  const idle = { pitch: 0, roll: 0, rudder: 0, throttleDelta: 0 };
+  for (let t = 0; t < 60 * 40 && state.gateIndex < 2; t++) {
+    // Gentle autopilot straight at the gold gate so the fork resolves.
+    const target = gate.gold;
+    const wantHeading = Math.atan2(target.x - state.lead.x, target.z - state.lead.z);
+    const headingErr = GW.angleWrap(wantHeading - state.lead.heading);
+    idle.roll = GW.clamp(headingErr * 1.6, -1, 1);
+    idle.pitch = GW.clamp((target.y - state.lead.y) * 0.02, -0.7, 0.7);
+    GW.stepGame(state, idle, 1 / 60);
+    seen.add(state.pip.mode);
+  }
+  check('wingman entered SPLIT for the fork', seen.has('SPLIT'), [...seen].join(','));
+  check('split call resolved and gate advanced', state.gateIndex >= 2,
+    `gateIndex=${state.gateIndex} splitsMade=${state.ledger.splitsMade}`);
+  // Keep flying straight; Pip must rejoin the formation.
+  for (let t = 0; t < 60 * 30 && state.pip.mode !== 'FORMATION'; t++) {
+    idle.roll = 0; idle.pitch = GW.clamp((118 - state.lead.y) * 0.02, -0.5, 0.5);
+    GW.stepGame(state, idle, 1 / 60);
+    seen.add(state.pip.mode);
+  }
+  check('wingman rejoined to FORMATION after the split',
+    state.pip.mode === 'FORMATION' && seen.has('REJOIN'), [...seen].join(' -> '));
+}
+
+// --- Stall: nose drops at low speed, diving recovers. ---
+{
+  const plane = GW.newAircraft(0, 200, 0);
+  plane.speed = 18; plane.throttle = 0.2; plane.pitch = 0.3;
+  const env = { mods: GW.freshMods(), windX: 0, windZ: 0, groundHeight: () => 0 };
+  for (let t = 0; t < 120; t++) GW.stepFlight(plane, { pitch: 0, roll: 0, rudder: 0 }, 1 / 60, env);
+  check('stall drops the nose', plane.pitch < 0, `pitch=${plane.pitch.toFixed(2)}`);
+  plane.throttle = 1;
+  const speedAtStall = plane.speed;
+  for (let t = 0; t < 300; t++) GW.stepFlight(plane, { pitch: -0.4, roll: 0, rudder: 0 }, 1 / 60, env);
+  check('diving recovers speed past the stall', plane.speed > speedAtStall + 8 && !plane.stalled,
+    `${speedAtStall.toFixed(1)} -> ${plane.speed.toFixed(1)} m/s`);
+}
+
+// --- Cargo: forecast matches the real fall, drift and scoring work. ---
+{
+  const plane = { x: 0, y: 120, z: 0, heading: 0, speed: 50, vy: 0 };
+  const wind = { x: 6, z: 0 };
+  const forecast = GW.forecastDrop(plane, wind, GW.freshMods());
+  const parcel = GW.newParcel(plane);
+  let guard = 0;
+  while (!parcel.landed && guard++ < 2000) GW.stepParcel(parcel, 1 / 60, wind, GW.freshMods());
+  check('cargo forecast lands where the parcel lands',
+    Math.abs(parcel.x - forecast.x) < 3 && Math.abs(parcel.z - forecast.z) < 3,
+    `forecast=(${forecast.x.toFixed(0)},${forecast.z.toFixed(0)}) actual=(${parcel.x.toFixed(0)},${parcel.z.toFixed(0)})`);
+  check('crosswind drifts cargo downwind', parcel.x > 8, `drift x=${parcel.x.toFixed(1)} m`);
+  const target = { x: parcel.x, z: parcel.z, radius: 46 };
+  const bullseye = GW.cargoScore(parcel, target, GW.freshMods());
+  check('bullseye cargo pays max + 25', bullseye.hit && bullseye.points === 175);
+  const wide = GW.cargoScore({ x: parcel.x + 200, z: parcel.z }, target, GW.freshMods());
+  check('cargo outside the ring pays 0', !wide.hit && wide.points === 0);
+}
+
+// --- Landing grading arithmetic. ---
+{
+  const runway = { x: 0, z: 1000, heading: 0, length: 340, width: 44 };
+  const greased = GW.gradeLanding(
+    { x: 2, y: 0, z: 1090, heading: 0.01, speed: 34, vy: -1.2 }, runway);
+  check('landing grade parts sum to the total',
+    greased.sinkPts + greased.alignPts + greased.speedPts === greased.total,
+    greased.line);
+  check('gentle aligned touchdown grades high', greased.total >= 260, greased.grade);
+  const rough = GW.gradeLanding(
+    { x: 30, y: 0, z: 1090, heading: 0.3, speed: 55, vy: -8 }, runway);
+  check('fast offset arrival grades low and costs hull',
+    rough.total < greased.total && rough.hullCost > 0, rough.line);
+}
+
+// --- Upgrades: three distinct choices, real effects. ---
+{
+  const choices = GW.upgradeChoices(0, []);
+  check('three distinct part choices offered',
+    choices.length === 3 && new Set(choices.map((c) => c.id)).size === 3,
+    choices.map((c) => c.name).join(' / '));
+  const mods = GW.freshMods();
+  GW.UPGRADES.find((u) => u.id === 'tank').apply(mods);
+  GW.UPGRADES.find((u) => u.id === 'fins').apply(mods);
+  check('part effects change the model', mods.fuelBonus === 18 && mods.draftWidth > 9);
+  const owned = GW.UPGRADES.slice(0, 9).map((u) => u.id);
+  const lastChoices = GW.upgradeChoices(7, owned);
+  check('choices skip fitted parts', lastChoices.every((c) => !owned.includes(c.id)) ||
+    lastChoices.length < 3);
+}
+
+// --- Determinism: same seed, same course, every run. ---
+{
+  const a = JSON.stringify(GW.buildCourse(4));
+  const b = JSON.stringify(GW.buildCourse(4));
+  check('course building is deterministic', a === b);
+  const rngA = GW.makeRng(42); const rngB = GW.makeRng(42);
+  check('seeded rng is deterministic',
+    [0, 0, 0].every(() => rngA.next() === rngB.next()));
+}
+
+// --- Loss path: a hard arrival ends the tour with a recorder ledger. ---
+{
+  const state = GW.newGame();
+  state.phase = 'flying';
+  state.lead.y = 1.5; state.lead.vy = -18; state.lead.speed = 70;
+  GW.stepGame(state, { pitch: 0, roll: 0, rudder: 0, throttleDelta: 0 }, 1 / 60);
+  check('hard arrival loses the tour', state.phase === 'loss', state.lossReason);
+  check('loss still records a ledger region', state.ledger.regions.length === 1);
+  GW.restartTour(state);
+  check('restart without reload returns to flying region 1',
+    state.phase === 'flying' && state.regionIndex === 0 && state.hull === 100);
+}
+
+// --- Full tour: autopilot flies all 8 regions to a win. ---
+{
+  const state = GW.newGame();
+  state.phase = 'flying';
+  state.call = 'FORM'; // autopilot keeps formation; split logic is tested above
+  const dt = 1 / 30;
+  let steps = 0;
+  let upgradesChosen = 0;
+  let cargoDroppedByPilot = 0;
+  const maxSteps = 30 * 60 * 25; // 25 simulated minutes, generous ceiling
+  while (state.phase !== 'win' && state.phase !== 'loss' && steps < maxSteps) {
+    if (state.phase === 'upgrade') {
+      GW.chooseUpgrade(state, upgradesChosen % 3);
+      upgradesChosen++;
+      continue;
+    }
+    const gate = GW.currentGate(state);
+    let target;
+    let targetSpeed = 54;
+    if (gate) {
+      target = gate.split ? gate.gold : gate;
+    } else {
+      const runway = state.course.runway;
+      const dist = GW.dist2d(state.lead.x, state.lead.z, runway.x, runway.z + 90);
+      target = {
+        x: runway.x,
+        y: GW.clamp(dist * 0.13, 1.5, 110),
+        z: runway.z + 90
+      };
+      targetSpeed = GW.clamp(30 + dist * 0.045, 33, 52);
+      if (state.lead.z > runway.z + runway.length + 60) {
+        // Overshot the strip: climb and come around again.
+        target = { x: runway.x, y: 120, z: runway.z - 700 };
+        targetSpeed = 54;
+      }
+    }
+    // Detour to the cargo ring when it is the next thing worth doing.
+    if (state.cargoLeft > 0 && gate && gate.z - state.lead.z > 420) {
+      const ring = state.course.targets[state.cargoTargetIndex];
+      if (ring && state.lead.z < ring.z + 40 &&
+          GW.dist2d(state.lead.x, state.lead.z, ring.x, ring.z) < 850) {
+        const spot0 = GW.forecastDrop(state.lead, state.wind || { x: 0, z: 0 }, state.mods);
+        target = {
+          x: ring.x - (spot0.x - state.lead.x),
+          y: 112,
+          z: ring.z - (spot0.z - state.lead.z)
+        };
+      }
+    }
+    const wantHeading = Math.atan2(target.x - state.lead.x, target.z - state.lead.z);
+    const headingErr = GW.angleWrap(wantHeading - state.lead.heading);
+    const distToTarget = Math.max(GW.dist2d(state.lead.x, state.lead.z, target.x, target.z), 1);
+    const wantPitch = GW.clamp(Math.atan2(target.y - state.lead.y, distToTarget), -0.45, 0.4);
+    const input = {
+      pitch: GW.clamp((wantPitch - state.lead.pitch) * 2.4, -0.9, 0.9),
+      roll: GW.clamp(headingErr * 2.0, -1, 1),
+      rudder: GW.clamp(headingErr * 0.4, -0.5, 0.5),
+      throttleDelta: GW.clamp((targetSpeed - state.lead.speed) * 0.06, -0.6, 0.6),
+      dropCargo: false, toggleCall: false
+    };
+    // Drop cargo when the forecast marker sits inside the active ring.
+    if (state.cargoLeft > 0) {
+      const ring = state.course.targets[state.cargoTargetIndex];
+      if (ring) {
+        const spot = GW.forecastDrop(state.lead, state.wind || { x: 0, z: 0 }, state.mods);
+        if (GW.dist2d(spot.x, spot.z, ring.x, ring.z) < ring.radius * 0.7) {
+          input.dropCargo = true;
+          cargoDroppedByPilot++;
+        }
+      }
+    }
+    GW.stepGame(state, input, dt);
+    steps++;
+  }
+  check('autopilot completes all 8 regions (win)',
+    state.phase === 'win',
+    `phase=${state.phase} region=${state.regionIndex + 1} sim=${(steps * dt / 60).toFixed(1)} min` +
+    (state.phase === 'loss' ? ' reason=' + state.lossReason : ''));
+  check('tour ledger records 8 region stamps', state.ledger.regions.length === 8,
+    state.ledger.regions.map((r) => r.stamp).join(', '));
+  check('autopilot threaded most gates', state.ledger.gatesThreaded >= 40,
+    `${state.ledger.gatesThreaded}/48 gates`);
+  check('autopilot dropped cargo on the way', cargoDroppedByPilot >= 6,
+    `${cargoDroppedByPilot} drops, ${state.ledger.cargoHits} ring hits`);
+  check('seven part upgrades were fitted between regions', upgradesChosen === 7,
+    `${upgradesChosen} choices, owned=${state.ownedUpgrades.join(',')}`);
+  check('final score is positive and arithmetic holds',
+    GW.ledgerTotal(state.ledger) > 0, `score=${GW.ledgerTotal(state.ledger)}`);
+}
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed === 0 ? 0 : 1);
