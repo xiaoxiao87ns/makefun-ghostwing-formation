@@ -265,8 +265,8 @@
     var leadAnchor = cockpit
       ? { x: cam.width / 2, y: cam.height * 0.575 }
       : {
-          x: cam.width * 0.44 + state.lead.roll * 46,
-          y: cam.height * 0.705 - state.lead.pitch * 90 - 36
+          x: cam.width * 0.42 + state.lead.roll * 46,
+          y: cam.height * 0.725 - state.lead.pitch * 90 - 44
         };
     var braid = state.braid || GW.freshBraid();
     var level = braid.level;
@@ -277,9 +277,9 @@
     var ux = dx / dist, uy = dy / dist;      // along the ribbon
     var px = -uy, py = ux;                   // across the ribbon
     var scale = cockpit ? 0.55 : 1;
-    var amp = (8 + level * 4) * scale;     // weave amplitude grows per level
-    var strandWidth = (4.2 + level * 1.8) * scale;
-    var twists = 3.2;
+    var amp = (6 + level * 2.8) * scale;   // weave amplitude grows per level
+    var strandWidth = (5 + level * 2.2) * scale;
+    var twists = 2.1;                      // few, clean crossings - one ribbon
     var phase = state.time * 5;
     var fade = cockpit && !active ? 0.32 : 1;
     var pillOnly = layer === 'pill';
@@ -309,26 +309,32 @@
       }
     }
 
-    // Three strands, a third of a twist apart: gold, teal and cream braiding
-    // around each other. Dark outline pass first, colour pass over it.
+    // Three strands, a third of a twist apart, gold dominant: a thick gold
+    // ribbon with teal and cream woven through it, a soft gold glow under
+    // the whole braid, dark outlines so it reads as one entity.
     var strands = [
-      { colour: '#ffd166', offset: 0 },
-      { colour: '#12d6c3', offset: Math.PI * 2 / 3 },
-      { colour: '#fff3d6', offset: Math.PI * 4 / 3 }
+      { colour: '#ffc21f', offset: 0, width: 1.6 },
+      { colour: '#12d6c3', offset: Math.PI * 2 / 3, width: 0.9 },
+      { colour: '#fff3d6', offset: Math.PI * 4 / 3, width: 0.75 }
     ];
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+    ctx.globalAlpha = fade * (active || level > 0 ? 0.30 : 0.12);
+    ctx.strokeStyle = '#ffd166';
+    ctx.lineWidth = strandWidth * 3.4;
+    strandPath(0);
+    ctx.stroke();
     strands.forEach(function (strand) {
       ctx.globalAlpha = fade * (active || level > 0 ? 0.55 : 0.25);
       ctx.strokeStyle = '#0a0e1c';
-      ctx.lineWidth = strandWidth + 5 * scale;
+      ctx.lineWidth = strandWidth * strand.width + 4.5 * scale;
       strandPath(strand.offset);
       ctx.stroke();
     });
     strands.forEach(function (strand) {
       ctx.globalAlpha = fade * (active || level > 0 ? 0.98 : 0.45);
       ctx.strokeStyle = strand.colour;
-      ctx.lineWidth = strandWidth;
+      ctx.lineWidth = strandWidth * strand.width;
       strandPath(strand.offset);
       ctx.stroke();
     });
@@ -341,11 +347,11 @@
     for (var c = 0; c < chevrons; c++) {
       var ct = (c + 0.5) / chevrons;
       var cx = pipScreen.x + dx * ct, cy = pipScreen.y + dy * ct;
-      var cs = (7 + level * 1.6) * scale;
+      var cs = (8 + level * 1.6) * scale;
       [['rgba(10,14,28,0.65)', 2.5], ['#ffffff', 0]].forEach(function (pass) {
         ctx.strokeStyle = pass[0];
         ctx.globalAlpha = fade;
-        ctx.lineWidth = (2.6 + level * 0.45) * scale;
+        ctx.lineWidth = (3.4 + level * 0.5) * scale;
         ctx.beginPath();
         ctx.moveTo(cx - ux * cs + px * cs * 0.9, cy - uy * cs + py * cs * 0.9 + pass[1]);
         ctx.lineTo(cx + ux * cs * 0.75, cy + uy * cs * 0.75 + pass[1]);

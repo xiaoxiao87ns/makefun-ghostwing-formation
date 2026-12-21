@@ -68,17 +68,18 @@
       // braid x4 woven in Pip's wake is ready to bank for +200. The formation
       // sits below-left of the fork so Pip, the braid and both rings read as
       // one corridor; focus presentation quiets the secondary HUD. Pip is
-      // posed wide of her formation slot - 8 m further right, 6 m further
-      // ahead and 3 m up - peeling toward the teal twin on the SPLIT call
-      // (the live dispatch in state.js sends her there inside 620 m), so her
-      // whole silhouette clears the lead's wing and the braid ribbon gets a
-      // long woven run between the two aircraft. Slipstream Fins are fitted
+      // posed close off her formation slot - 5 m further right and 7 m back
+      // toward the camera - just starting her peel toward the
+      // teal twin on the SPLIT call (the live dispatch in state.js sends
+      // her there inside 620 m), so both aircraft read large, her whole
+      // silhouette sits clear of the teal ring, and the braid ribbon gets
+      // a long woven run between the two aircraft. Slipstream Fins are fitted
       // (the same part the ledger shot shows fitted on this tour), so the
       // wider cone still holds the lead in her draft at this separation and
       // the HUD distance label reads the real posed offset.
-      var coverGate = poseAtGate(state, 3, 0, 380);
-      state.lead.x = coverGate.x - 110;
-      state.lead.y = coverGate.y - 30;
+      var coverGate = poseAtGate(state, 3, 0, 340);
+      state.lead.x = coverGate.x - 100;
+      state.lead.y = coverGate.y - 26;
       state.lead.heading = Math.atan2(coverGate.x - 25 - state.lead.x,
         coverGate.z - state.lead.z);
       state.lead.throttle = 0.70;
@@ -87,9 +88,9 @@
       var coverSlot = GW.formationSlot(state.lead);
       var fwdX = Math.sin(state.lead.heading), fwdZ = Math.cos(state.lead.heading);
       var rightX = Math.cos(state.lead.heading), rightZ = -Math.sin(state.lead.heading);
-      state.pip.x = coverSlot.x + rightX * 8 + fwdX * 6;
-      state.pip.y = coverSlot.y + 3;
-      state.pip.z = coverSlot.z + rightZ * 8 + fwdZ * 6;
+      state.pip.x = coverSlot.x + rightX * 5 - fwdX * 7;
+      state.pip.y = coverSlot.y;
+      state.pip.z = coverSlot.z + rightZ * 5 - fwdZ * 7;
       state.pip.mode = 'SPLIT';
       state.pip.gateSide = 'teal';
       // Heading and pitch toward a point beyond her twin gate, exactly the

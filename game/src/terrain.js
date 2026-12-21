@@ -74,25 +74,35 @@
   };
 
   GW.drawRiverOrRoad = function (ctx, cam, region) {
-    var isWater = region.id === 'harbor' || region.id === 'canyon' || region.id === 'storm';
-    ctx.strokeStyle = isWater ? 'rgba(120,205,235,0.9)' : 'rgba(240,225,190,0.75)';
+    // Sunlit water where the region has it: a wide glow, a saturated cyan
+    // body and a near-white glitter core, so the lower frame carries one
+    // bright band instead of flat patchwork. Dry regions keep the pale road.
+    var isWater = region.id === 'harbor' || region.id === 'canyon' ||
+      region.id === 'storm' || region.id === 'pine';
+    var passes = isWater
+      ? [{ width: 44, alpha: 0.30, colour: 'rgba(64,200,240,0.9)' },
+         { width: 24, alpha: 0.95, colour: 'rgba(38,190,235,0.95)' },
+         { width: 9, alpha: 0.9, colour: 'rgba(235,252,255,0.95)' }]
+      : [{ width: 26, alpha: 0.35, colour: 'rgba(240,225,190,0.75)' },
+         { width: 13, alpha: 0.9, colour: 'rgba(240,225,190,0.75)' }];
     ctx.lineCap = 'round';
-    for (var pass = 0; pass < 2; pass++) {
+    passes.forEach(function (pass) {
+      ctx.strokeStyle = pass.colour;
       ctx.beginPath();
       var started = false;
       for (var d = 40; d < 2100; d += 90) {
         var wz = cam.z + d;
-        var wx = Math.sin(wz * 0.0016 + region.id.length) * 330 - 190;
+        var wx = Math.sin(wz * 0.0016 + region.id.length) * 330 - 50;
         var p = GW.project(cam, wx, 0.4, wz);
         if (!p) continue;
         if (!started) { ctx.moveTo(p.x, p.y); started = true; }
         else ctx.lineTo(p.x, p.y);
       }
-      ctx.lineWidth = pass === 0 ? 26 : 13;
-      ctx.globalAlpha = pass === 0 ? 0.35 : 0.9;
+      ctx.lineWidth = pass.width;
+      ctx.globalAlpha = pass.alpha;
       ctx.stroke();
       ctx.globalAlpha = 1;
-    }
+    });
   };
 
   GW.drawGroundDetail = function (ctx, cam, state) {
@@ -107,7 +117,8 @@
         if (!p || p.x < -80 || p.x > cam.width + 80) continue;
         var kind = GW.hash2(c * 3, wz / cell, 6);
         var s = Math.max(2, p.scale * 9);
-        if (region.id === 'pine' || region.id === 'lantern' || kind < 0.42) {
+        if ((region.id === 'pine' && kind < 0.82) || region.id === 'lantern' ||
+            (region.id !== 'pine' && kind < 0.42)) {
           // Pine: trunk plus two green tiers (snowy on the ice).
           ctx.fillStyle = region.id === 'aurora' ? '#7fa8bc' : '#1f4a2e';
           ctx.beginPath();
@@ -115,8 +126,8 @@
           ctx.lineTo(p.x - s * 0.62, p.y);
           ctx.lineTo(p.x + s * 0.62, p.y);
           ctx.closePath(); ctx.fill();
-        } else if (kind < 0.62) {
-          // Village house with a lit window at dusk.
+        } else if (kind < 0.62 || region.id === 'pine') {
+          // Village house with a lit window: warm roofs among the pines.
           ctx.fillStyle = '#e8dcc4';
           ctx.fillRect(p.x - s * 0.7, p.y - s * 0.8, s * 1.4, s * 0.8);
           ctx.fillStyle = '#8a4a3a';

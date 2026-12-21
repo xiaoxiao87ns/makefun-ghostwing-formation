@@ -17,6 +17,9 @@
     var region = state.course.region;
     var focus = GW.focusPresentation(state);
     var forecast = GW.splitForecast(state);
+    // In focus the secondary HUD all but vanishes: the choice card's two
+    // numbers are the one arithmetic read on screen.
+    var secondaryAlpha = focus.active ? 0.13 : focus.secondaryAlpha;
 
     // Objective plate, top left. In focus it shrinks to region + objective +
     // progress; the draft arithmetic lives on the choice card instead.
@@ -49,7 +52,7 @@
       32, focus.active ? 92 : 116);
 
     // Compass, top centre - quiet while the fork has focus.
-    ctx.globalAlpha = focus.secondaryAlpha;
+    ctx.globalAlpha = secondaryAlpha;
     GW.drawCompassStrip(ctx, w / 2, 16, GW.headingDegrees(lead));
     ctx.globalAlpha = 1;
 
@@ -69,7 +72,9 @@
     var braid = state.braid || GW.freshBraid();
     ctx.fillStyle = braid.level > 0 ? '#ffd166' : '#bfe3ff';
     ctx.font = 'bold 19px system-ui, sans-serif';
-    ctx.fillText(GW.braidLabel(braid), w - 342, 94);
+    ctx.fillText(focus.active && braid.level > 0
+      ? 'BRAID x' + braid.level + ' · +' + GW.braidValue(braid) + ' ON SPLIT'
+      : GW.braidLabel(braid), w - 342, 94);
     for (var bp = 0; bp < GW.BRAID.maxLevel; bp++) {
       var bx = w - 342 + bp * 34;
       ctx.fillStyle = bp < braid.level ? (bp % 2 ? '#12d6c3' : '#ffd166') :
@@ -83,9 +88,11 @@
         ctx.stroke();
       }
     }
-    ctx.fillStyle = '#bfe3ff';
-    ctx.font = 'bold 14.5px system-ui, sans-serif';
-    ctx.fillText('Pip ' + pipDist + ' m · ' + state.call, w - 150, 118);
+    if (!focus.active) {
+      ctx.fillStyle = '#bfe3ff';
+      ctx.font = 'bold 14.5px system-ui, sans-serif';
+      ctx.fillText('Pip ' + pipDist + ' m · ' + state.call, w - 150, 118);
+    }
     if (focus.plateDetail) {
       ctx.fillStyle = '#ffe1a8';
       ctx.font = 'bold 14.5px system-ui, sans-serif';
@@ -128,7 +135,7 @@
       // Gauge cluster, bottom left - smaller and dimmer in focus.
       var gr = 54 * focus.gaugeScale;
       var gy = h - 128 * focus.gaugeScale - (focus.active ? 6 : 0);
-      ctx.globalAlpha = focus.secondaryAlpha;
+      ctx.globalAlpha = secondaryAlpha;
       GW.drawGauge(ctx, 18 + gr + 14, gy, gr, 'SPEED', lead.speed, 0, 90, 'm/s', state.mods.stallSpeed);
       GW.drawGauge(ctx, 18 + gr * 3 + 36, gy, gr, 'ALT', lead.y, 0, 260, 'm');
       GW.drawGauge(ctx, 18 + gr * 5 + 58, gy, gr, 'V/S', lead.vy, -15, 15, 'm/s');
@@ -152,7 +159,7 @@
       ctx.globalAlpha = 1;
     }
 
-    ctx.globalAlpha = focus.secondaryAlpha;
+    ctx.globalAlpha = secondaryAlpha;
     GW.drawRouteStrip(ctx, cam, state);
     ctx.globalAlpha = 1;
     GW.drawCountsStrip(ctx, cam);
@@ -164,14 +171,15 @@
     }
   };
 
-  // The choice card, compact: each option is a number disc, a title, one big
-  // headline total, and a short consequence chain. Fewer words, bigger numbers.
+  // The choice card, dominant: each option is a number disc, a title, one
+  // huge headline total and a single short sub-line. The two totals are the
+  // biggest numbers on screen - one decision, priced twice.
   GW.drawSplitCard = function (ctx, cam, state, forecast, topY) {
-    var x = 18, y = topY || 150, w = 432, h = 218;
+    var x = 18, y = topY || 150, w = 478, h = 224;
     GW.plate(ctx, x, y, w, h, 'SPLIT CALL - F TO CHOOSE, THEN FLY YOUR GATE');
     var rows = GW.splitCardRows(forecast, state.call);
     rows.forEach(function (row, i) {
-      var oy = y + 34 + i * 80, oh = 74;
+      var oy = y + 38 + i * 92, oh = 84;
       ctx.fillStyle = row.active ? 'rgba(255,209,102,0.20)' : 'rgba(255,255,255,0.06)';
       GW.roundRectPath(ctx, x + 12, oy, w - 24, oh, 12); ctx.fill();
       ctx.strokeStyle = row.active ? '#ffd166' : 'rgba(255,255,255,0.28)';
@@ -179,32 +187,25 @@
       ctx.stroke();
       // Number disc.
       ctx.fillStyle = row.colour;
-      ctx.beginPath(); ctx.arc(x + 42, oy + oh / 2, 21, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + 48, oy + oh / 2, 25, 0, 7); ctx.fill();
       ctx.fillStyle = '#0c1122';
-      ctx.font = 'bold 27px system-ui, sans-serif';
+      ctx.font = 'bold 32px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(row.num, x + 42, oy + oh / 2 + 10);
-      // Title, then the short chain under it.
+      ctx.fillText(row.num, x + 48, oy + oh / 2 + 12);
+      // Title, then the one sub-line under it.
       ctx.textAlign = 'left';
       ctx.fillStyle = row.colour;
-      ctx.font = 'bold 24px system-ui, sans-serif';
-      ctx.fillText(row.title + (row.active ? '  <- CALL' : ''), x + 76, oy + 30);
+      ctx.font = 'bold 29px system-ui, sans-serif';
+      ctx.fillText(row.title + (row.active ? '  <- CALL' : ''), x + 88, oy + 38);
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 16.5px system-ui, sans-serif';
-      ctx.fillText(row.chain, x + 76, oy + 54);
-      ctx.fillStyle = '#bfe3ff';
-      ctx.font = 'bold 14px system-ui, sans-serif';
-      ctx.fillText(row.tail, x + 76, oy + 70);
-      // Headline total, big, right-aligned in the row.
+      ctx.font = 'bold 17px system-ui, sans-serif';
+      ctx.fillText(row.chain, x + 88, oy + 68);
+      // Headline total, huge, right-aligned in the row.
       ctx.textAlign = 'right';
       ctx.fillStyle = row.active ? '#ffd166' : '#eaf4ff';
-      ctx.font = 'bold 38px system-ui, sans-serif';
-      ctx.fillText(row.headline, x + w - 26, oy + 40);
+      ctx.font = 'bold 56px system-ui, sans-serif';
+      ctx.fillText(row.headline, x + w - 24, oy + 58);
     });
-    ctx.fillStyle = '#ffe1a8';
-    ctx.font = 'bold 14.5px system-ui, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('Braid holds until you bank it', x + 14, y + h - 10);
   };
 
   // Mini route strip: 8 region dots, gates as ticks, both aircraft marked.
@@ -240,18 +241,21 @@
   };
 
   GW.drawCountsStrip = function (ctx, cam) {
+    // Fewer, bigger counts: the four headline numbers at poster size. The
+    // full count line still lives in the title and README.
     ctx.fillStyle = 'rgba(8,11,24,0.92)';
-    ctx.fillRect(0, cam.height - 38, cam.width, 38);
+    ctx.fillRect(0, cam.height - 48, cam.width, 48);
     ctx.fillStyle = '#ffd166';
     ctx.textAlign = 'center';
-    var text = GW.CONFIG.title + '   ·   ' + GW.CONFIG.countsLine;
-    var size = 19;
+    var text = GW.CONFIG.title + '   ·   48 GATES · 16 SPLIT CALLS · ' +
+      '96 MEDALS · 1,152 SORTIES';
+    var size = 26;
     ctx.font = 'bold ' + size + 'px system-ui, sans-serif';
     while (ctx.measureText(text).width > cam.width - 24 && size > 11) {
       size -= 0.5;
       ctx.font = 'bold ' + size + 'px system-ui, sans-serif';
     }
-    ctx.fillText(text, cam.width / 2, cam.height - 13);
+    ctx.fillText(text, cam.width / 2, cam.height - 16);
   };
 
   GW.drawLegend = function (ctx, cam) {

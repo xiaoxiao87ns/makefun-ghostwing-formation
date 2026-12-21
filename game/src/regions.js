@@ -27,11 +27,11 @@
       brief: 'Dune crests and one green oasis. Crosswind drifts cargo.'
     },
     {
-      id: 'pine', name: 'Pine Highlands', weather: 'Valley mist', landmark: 'firetower',
-      skyTop: '#1c3350', skyMid: '#4a7a8c', skyLow: '#cfe3d8', sun: '#eaf6ee', sunY: 0.45,
-      ground: ['#2e5d3a', '#357047', '#275233', '#3f7d4f'], shore: '#8a9a6a',
-      hill: '#22452e', accent: '#f4d35e', wind: 2.5, gust: 1, cargo: 1,
-      brief: 'Forest ridges in mist. Follow the gold gate glow.'
+      id: 'pine', name: 'Pine Highlands', weather: 'Golden valley light', landmark: 'firetower',
+      skyTop: '#2b6cb8', skyMid: '#63b8cf', skyLow: '#ffe6a8', sun: '#fff3b0', sunY: 0.45,
+      ground: ['#46a24e', '#5cb85a', '#358a44', '#7cc75f'], shore: '#f2d492',
+      hill: '#2f7048', accent: '#ffd166', wind: 2.5, gust: 1, cargo: 1,
+      brief: 'Sunlit forest ridges and a bright river. Follow the gold gate glow.'
     },
     {
       id: 'volcano', name: 'Volcano Ash', weather: 'Ash drift', landmark: 'volcano',

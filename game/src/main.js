@@ -12,19 +12,15 @@
     GW.drawLandmark(ctx, cam, state);
     GW.drawGates(ctx, cam, state);
     GW.drawParcels(ctx, cam, state);
-    // Braid ribbon behind both aircraft so neither silhouette is obscured;
-    // its value pill is drawn over the lead afterwards.
-    if (state.phase !== 'ledger-shot') GW.drawSlipstreamCone(ctx, cam, state);
-
     // Pip, projected from her real simulated position. (The ledger shot draws
     // its own parked pair, so the world aircraft stay out of that frame.)
     var pipScreen = state.phase === 'ledger-shot' ? null : GW.projectPlane(cam, state.pip);
     if (pipScreen) {
-      var pipWidth = GW.clamp(11.5 * pipScreen.scale, 54, 280);
+      var pipWidth = GW.clamp(13.5 * pipScreen.scale, 54, 330);
       // Soft dark halo so teal Pip never camouflages into the teal gate ring.
-      ctx.fillStyle = 'rgba(8,12,26,0.30)';
+      ctx.fillStyle = 'rgba(8,12,26,0.16)';
       ctx.beginPath();
-      ctx.ellipse(pipScreen.x, pipScreen.y, pipWidth * 0.52, pipWidth * 0.30,
+      ctx.ellipse(pipScreen.x, pipScreen.y, pipWidth * 0.46, pipWidth * 0.26,
         state.pip.roll * 0.85, 0, 7);
       ctx.fill();
       GW.drawAircraft(ctx, pipScreen.x, pipScreen.y, pipWidth,
@@ -34,6 +30,11 @@
           ? 'PIP · ' + state.pip.mode : 'PIP');
     }
 
+    // Braid ribbon over Pip's wake and behind the lead, so the woven gold
+    // run between the two aircraft is never hidden by either wing; its
+    // value pill is drawn over the lead afterwards.
+    if (state.phase !== 'ledger-shot') GW.drawSlipstreamCone(ctx, cam, state);
+
     if (state.phase === 'ledger-shot') {
       // Parked pair drawn by the ledger shot itself.
     } else if (state.camera === 'cockpit') {
@@ -41,9 +42,9 @@
     } else {
       // Lead aircraft big in the lower left-centre, banking with the roll
       // input, so Pip, the braid and the gates own the corridor to its right.
-      var leadX = cam.width * 0.44 + state.lead.roll * 46;
-      var leadY = cam.height * 0.705 - state.lead.pitch * 90;
-      GW.drawAircraft(ctx, leadX, leadY, 400, state.lead.roll, state.lead.pitch,
+      var leadX = cam.width * 0.42 + state.lead.roll * 46;
+      var leadY = cam.height * 0.725 - state.lead.pitch * 90;
+      GW.drawAircraft(ctx, leadX, leadY, 465, state.lead.roll, state.lead.pitch,
         GW.PAINT.lead, state.time * (10 + state.lead.throttle * 26), 'YOU');
       GW.drawSlipstreamCone(ctx, cam, state, 'pill');
     }
