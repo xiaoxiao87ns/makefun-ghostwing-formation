@@ -71,31 +71,31 @@
     // Landmark icon.
     drawIcon(ctx, region, x + w * 0.5, y + h * 0.8, h * 0.42);
     // The formation in miniature: twin split gates, both aircraft, braid link.
-    var goldX = x + w * 0.40, goldY = y + 62, tealX = x + w * 0.76, tealY = y + 50;
-    ctx.strokeStyle = '#ffb703'; ctx.lineWidth = 4.5;
-    ctx.beginPath(); ctx.arc(goldX, goldY, 27, 0, 7); ctx.stroke();
+    var goldX = x + w * 0.41, goldY = y + 60, tealX = x + w * 0.77, tealY = y + 48;
+    ctx.strokeStyle = '#ffb703'; ctx.lineWidth = 5.5;
+    ctx.beginPath(); ctx.arc(goldX, goldY, 31, 0, 7); ctx.stroke();
     ctx.strokeStyle = '#12d6c3';
-    ctx.beginPath(); ctx.arc(tealX, tealY, 27, 0, 7); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.arc(goldX, goldY, 23, 0, 7); ctx.stroke();
-    ctx.beginPath(); ctx.arc(tealX, tealY, 23, 0, 7); ctx.stroke();
-    var leadMiniX = x + w * 0.24, leadMiniY = y + 84;
-    var pipMiniX = x + w * 0.60, pipMiniY = y + 66;
-    // Braid strands between the minis.
-    ['#ffd166', '#12d6c3'].forEach(function (colour, si) {
-      ctx.strokeStyle = colour; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.arc(tealX, tealY, 31, 0, 7); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(goldX, goldY, 26, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(tealX, tealY, 26, 0, 7); ctx.stroke();
+    var leadMiniX = x + w * 0.23, leadMiniY = y + 88;
+    var pipMiniX = x + w * 0.61, pipMiniY = y + 68;
+    // Braid strands between the minis - gold, teal and cream, as in flight.
+    ['#ffd166', '#12d6c3', '#fff3d6'].forEach(function (colour, si) {
+      ctx.strokeStyle = colour; ctx.lineWidth = 3.4;
       ctx.beginPath();
       for (var bi = 0; bi <= 20; bi++) {
         var bt = bi / 20;
         var bx2 = leadMiniX + (pipMiniX - leadMiniX) * bt;
         var by2 = leadMiniY + (pipMiniY - leadMiniY) * bt +
-          Math.sin(bt * Math.PI * 5 + si * Math.PI) * 5;
+          Math.sin(bt * Math.PI * 5 + si * Math.PI * 2 / 3) * 6;
         if (bi === 0) ctx.moveTo(bx2, by2); else ctx.lineTo(bx2, by2);
       }
       ctx.stroke();
     });
-    GW.drawAircraft(ctx, leadMiniX, leadMiniY, 82, -0.1, 0, GW.PAINT.lead, 3.1, '');
-    GW.drawAircraft(ctx, pipMiniX, pipMiniY, 62, 0.12, 0, GW.PAINT.pip, 4.2, '');
+    GW.drawAircraft(ctx, leadMiniX, leadMiniY, 96, -0.1, 0, GW.PAINT.lead, 3.1, '');
+    GW.drawAircraft(ctx, pipMiniX, pipMiniY, 74, 0.12, 0, GW.PAINT.pip, 4.2, '');
     ctx.restore();
     // Medal dots: 12 checks for this region, gold when earned.
     var medals = GW.medalsForRegion(record);

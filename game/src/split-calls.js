@@ -51,4 +51,49 @@
       line3: 'FUEL ' + GW.fmt(state.fuel, 0) + ' L = ' + GW.fmt(minutes, 0) + ' min drafting'
     };
   };
+
+  // Compact choice-card rows: one big headline number per option, then the
+  // consequence chain in a short line. FORM UP pays the single gate and keeps
+  // weaving; SPLIT pays the twin gates plus the braid bank on top.
+  GW.splitCardRows = function (forecast, call) {
+    var splitTotal = forecast.splitPoints + forecast.braidValue;
+    return [
+      {
+        key: 'FORM', num: '1', title: 'FORM UP', colour: '#ffb703',
+        headline: '+' + forecast.formPoints,
+        chain: 'keep draft · ' + GW.braidNextLabel({ level: forecast.braidLevel }),
+        tail: 'burn ' + GW.fmt(forecast.draftBurn, 1) + ' L/min · braid keeps weaving',
+        active: call === 'FORM'
+      },
+      {
+        key: 'SPLIT', num: '2', title: 'SPLIT', colour: '#12d6c3',
+        headline: '+' + splitTotal,
+        chain: 'twin gates +' + forecast.splitPoints +
+          ' · bank braid +' + forecast.braidValue,
+        tail: 'Pip rejoins ' + forecast.rejoinMetres + ' m on',
+        active: call === 'SPLIT'
+      }
+    ];
+  };
+
+  // Split-call focus presentation: while a twin fork is the next gate, the
+  // corridor (both aircraft, the braid, the twin rings, the choice card) is
+  // the one thing on screen. Secondary HUD dims and shrinks, and the banner /
+  // message that merely repeat the card are suppressed so there is a single
+  // headline. Pure presentation - no scoring or flight effect.
+  GW.focusPresentation = function (state) {
+    var gate = null;
+    if (state && state.course && GW.currentGate) gate = GW.currentGate(state);
+    var active = !!(state && state.phase === 'flying' && gate && gate.split);
+    var banner = (state && state.banner) || '';
+    var message = (state && state.message) || '';
+    return {
+      active: active,
+      secondaryAlpha: active ? 0.36 : 1,   // gauges, bars, compass, route strip
+      plateDetail: !active,               // top plates drop their detail lines
+      gaugeScale: active ? 0.74 : 1,
+      suppressBanner: active && banner.indexOf('SPLIT CALL') === 0,
+      suppressMessage: active && /bank/.test(message)
+    };
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

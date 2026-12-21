@@ -62,33 +62,68 @@
   GW.shotScene = function (name) {
     var state = GW.newGame();
     if (name === 'cover') {
-      // Harbor Dawn, second gate: the twin fork with the choice card up.
-      // Formation sits left of the fork so Pip and her braid read clear of
-      // the teal ring; braid x3 is woven and ready to bank.
-      var coverGate = poseAtGate(state, 0, 1, 300);
-      state.lead.x = coverGate.x - 64;
-      state.lead.heading = Math.atan2(coverGate.gold.x - state.lead.x,
+      // Pine Highlands (region 4 of 8), first gate is the bookend split call.
+      // Mid-tour progress is honest state: the first three regions are flown
+      // (medals 10+9+8 = 27 of 96), the score is in the thousands, and a
+      // braid x4 woven in Pip's wake is ready to bank for +200. The formation
+      // sits below-left of the fork so Pip, the braid and both rings read as
+      // one corridor; focus presentation quiets the secondary HUD. Pip is
+      // posed wide of her formation slot - 8 m further right, 6 m further
+      // ahead and 3 m up - peeling toward the teal twin on the SPLIT call
+      // (the live dispatch in state.js sends her there inside 620 m), so her
+      // whole silhouette clears the lead's wing and the braid ribbon gets a
+      // long woven run between the two aircraft. Slipstream Fins are fitted
+      // (the same part the ledger shot shows fitted on this tour), so the
+      // wider cone still holds the lead in her draft at this separation and
+      // the HUD distance label reads the real posed offset.
+      var coverGate = poseAtGate(state, 3, 0, 380);
+      state.lead.x = coverGate.x - 110;
+      state.lead.y = coverGate.y - 30;
+      state.lead.heading = Math.atan2(coverGate.x - 25 - state.lead.x,
         coverGate.z - state.lead.z);
       state.lead.throttle = 0.70;
+      GW.UPGRADES[0].apply(state.mods);
+      state.ownedUpgrades.push(GW.UPGRADES[0].id);
       var coverSlot = GW.formationSlot(state.lead);
-      state.pip.x = coverSlot.x; state.pip.y = coverSlot.y; state.pip.z = coverSlot.z;
-      state.pip.heading = state.lead.heading;
+      var fwdX = Math.sin(state.lead.heading), fwdZ = Math.cos(state.lead.heading);
+      var rightX = Math.cos(state.lead.heading), rightZ = -Math.sin(state.lead.heading);
+      state.pip.x = coverSlot.x + rightX * 8 + fwdX * 6;
+      state.pip.y = coverSlot.y + 3;
+      state.pip.z = coverSlot.z + rightZ * 8 + fwdZ * 6;
+      state.pip.mode = 'SPLIT';
+      state.pip.gateSide = 'teal';
+      // Heading and pitch toward a point beyond her twin gate, exactly the
+      // target stepWingman steers for in SPLIT mode; banked into the peel.
+      state.pip.heading = Math.atan2(coverGate.teal.x - state.pip.x,
+        coverGate.teal.z + 60 - state.pip.z);
+      state.pip.pitch = Math.asin(GW.clamp(
+        (coverGate.teal.y - state.pip.y) / GW.dist3d(state.pip, coverGate.teal),
+        -1, 1));
+      state.pip.roll = 0.2;
       state.slip = GW.slipstreamTest(state.lead, state.pip, state.mods);
       state.drafting = state.slip.inside;
-      state.braid.level = 3;
-      state.braid.progress = 0.55;
-      state.braid.bestLevel = 3;
+      state.braid.level = 4;
+      state.braid.progress = 0.5;
+      state.braid.bestLevel = 4;
       state.call = 'SPLIT';
       state.forecastCard = 4;
-      state.fuel = 41;
-      state.hull = 92;
-      state.cargoLeft = 2;
-      state.ledger.gatePoints = 100;
-      state.ledger.centrePoints = 31;
-      state.ledger.gatesThreaded = 1;
+      state.fuel = 58;
+      state.hull = 88;
+      state.cargoLeft = 1;
+      state.ledger.regions = poseRecords(3);
+      state.ledger.gatePoints = 1200;
+      state.ledger.splitPoints = 1350;
+      state.ledger.centrePoints = 318;
+      state.ledger.cargoPoints = 391;
+      state.ledger.landingPoints = 673;
+      state.ledger.gatesThreaded = 17;
+      state.ledger.splitsMade = 5;
+      state.ledger.cargoDropped = 5;
+      state.ledger.cargoHits = 3;
+      state.ledger.fuelUsed = 54;
       state.banner = 'SPLIT CALL - CHOOSE';
       state.bannerTimer = 2.6;
-      state.message = 'Braid x3 woven in Pip\'s wake - split to bank +150';
+      state.message = 'Braid x4 woven in Pip\'s wake - split to bank +200';
       state.messageTimer = 5;
     } else if (name === 'cockpit') {
       // Storm Coast approach in the cockpit, Pip ahead-right through the glass.
@@ -107,7 +142,7 @@
       state.lead.vy = -3.4;
       state.lead.roll = 0.06;
       var slot = GW.formationSlot(state.lead);
-      state.pip.x = slot.x + 6; state.pip.y = slot.y; state.pip.z = slot.z + 34;
+      state.pip.x = slot.x + 18; state.pip.y = slot.y + 3; state.pip.z = slot.z + 52;
       state.pip.heading = state.lead.heading;
       state.pip.roll = -0.2;
       state.pip.mode = 'REJOIN';
@@ -120,8 +155,7 @@
       state.drafting = false;
       state.banner = 'FINAL APPROACH';
       state.bannerTimer = 2.6;
-      state.message = GW.approachInfo(state.lead, runway).line +
-        ' · touchdown target 34 m/s';
+      state.message = 'Touchdown target 34 m/s · Pip rejoining on your right';
       state.messageTimer = 5;
       state.braid.level = 2;
       state.braid.progress = 0.4;

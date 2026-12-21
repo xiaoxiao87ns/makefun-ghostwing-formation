@@ -20,7 +20,7 @@
       cam.x = lead.x + fx * 2; cam.y = lead.y + 1.6; cam.z = lead.z + fz * 2;
       cam.horizon = cam.height * 0.38;
     } else {
-      var back = 21, up = 6.5;
+      var back = 26, up = 8;
       cam.x = lead.x - fx * back;
       cam.y = lead.y + up + Math.sin(time * 1.7) * 0.25;
       cam.z = lead.z - fz * back;
@@ -36,7 +36,9 @@
   GW.project = function (cam, x, y, z) {
     var dx = x - cam.x, dy = y - cam.y, dz = z - cam.z;
     var sinH = Math.sin(-cam.heading), cosH = Math.cos(-cam.heading);
-    var rx = dx * cosH - dz * sinH;
+    // Right vector is (cos h, -sin h): rx = dx*cos h - dz*sin h, written
+    // here with sinH = -sin h. (A minus sign here mirrors the world.)
+    var rx = dx * cosH + dz * sinH;
     var rz = dx * sinH + dz * cosH;
     if (rz < 2.5) return null;
     var scale = cam.focal / rz;

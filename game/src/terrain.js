@@ -160,7 +160,8 @@
           target.radius * f * centre.scale * 0.3, 0, 0, 7);
         ctx.stroke();
       });
-      if (active) {
+      // Label only outside split-call focus, where the fork owns the screen.
+      if (active && !GW.focusPresentation(state).active) {
         ctx.fillStyle = '#ffcf56';
         ctx.font = 'bold 17px system-ui, sans-serif';
         ctx.textAlign = 'center';
@@ -254,10 +255,23 @@
     }
     var label = GW.project(cam, runway.x, 4, runway.z + 40);
     if (label && state.gateIndex >= state.course.gates.length) {
+      // Dark pill behind the words, lifted clear of the threshold bars, so the
+      // label reads over terrain, braid and wingman alike.
+      var labelText = 'LAND HERE - ' + runway.name.toUpperCase();
+      ctx.font = 'bold 20px system-ui, sans-serif';
+      var labelW = ctx.measureText(labelText).width + 30;
+      // In the cockpit the centre pillar crosses screen centre; slide the
+      // pill left so the words stay whole above the threshold.
+      if (state.camera === 'cockpit') label.x -= 190;
+      ctx.fillStyle = 'rgba(10,14,28,0.78)';
+      GW.roundRectPath(ctx, label.x - labelW / 2, label.y - 86, labelW, 34, 17);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,207,86,0.8)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
       ctx.fillStyle = '#ffcf56';
-      ctx.font = 'bold 19px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('LAND HERE - ' + runway.name.toUpperCase(), label.x, label.y - 26);
+      ctx.fillText(labelText, label.x, label.y - 62);
     }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

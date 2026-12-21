@@ -36,8 +36,8 @@
     ctx.beginPath(); ctx.arc(sunX, sunY, region.id === 'lantern' ? 26 : 34, 0, 7); ctx.fill();
 
     // Two cloud layers drifting slowly, tinted by the sky.
-    GW.drawCloudLayer(ctx, cam, time, 0.35, 'rgba(255,235,220,0.35)', 9);
-    GW.drawCloudLayer(ctx, cam, time, 0.7, 'rgba(255,255,255,0.55)', 7);
+    GW.drawCloudLayer(ctx, cam, time, 0.35, 'rgba(255,235,220,0.26)', 9);
+    GW.drawCloudLayer(ctx, cam, time, 0.7, 'rgba(255,255,255,0.38)', 7);
 
     // Birds: little double-arcs crossing the middle distance.
     ctx.strokeStyle = 'rgba(20,24,40,0.75)';
