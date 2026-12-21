@@ -4,12 +4,12 @@
 [![rank](https://make.fun/badge/best-flight-game-20261220-1200/xiaoxiao87ns/makefun-ghostwing-formation/rank.svg)](https://make.fun/bounty/best-flight-game-20261220-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261220-1200)
 [![reward](https://make.fun/badge/best-flight-game-20261220-1200/xiaoxiao87ns/makefun-ghostwing-formation/reward.svg)](https://make.fun/bounty/best-flight-game-20261220-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261220-1200)
 
-You lead a crimson biplane. Pip, your teal wingman, flies real formation ahead-right of you - a simulated aircraft with her own position, bank and prop. Draft inside her slipstream and two things happen at once: your fuel burn drops **38%**, and a gold-and-teal **wake braid** weaves between the aircraft, climbing one level every 6 seconds of draft up to **x5**. The braid never decays - it holds until you choose to bank it. At **16 split calls** the next gate forks into twin gates, gold and teal, with a numbered choice card pricing both consequence chains in the open:
+You lead a crimson biplane. Pip, your teal wingman, flies real formation ahead-right of you - a simulated aircraft with her own position, bank and prop. Draft inside her slipstream and two things happen at once: your fuel burn drops **38%**, and a thick three-strand **wake braid** - gold, teal and cream, woven behind both aircraft with chevrons marching from Pip to you - climbs one level every 6 seconds of draft up to **x5**. The braid never decays - it holds until you choose to bank it. At **16 split calls** the next gate forks into twin gates, gold and teal, and the screen focuses on that one corridor: gauges, bars, compass and route strip dim and shrink, the top plates drop their detail lines, and a compact numbered choice card prices both options with one big headline total each:
 
-- **1 FORM UP** -> keep draft -38% -> braid x3 to x4 -> burn 2.0 L/min (**+100**, braid keeps weaving)
-- **2 SPLIT** -> twin gates **+250** -> bank braid **+50 per woven level** -> rejoin 340 m (no draft until Pip rejoins)
+- **1 FORM UP +100** - keep draft, braid x4 to x5, burn 2.1 L/min, braid keeps weaving
+- **2 SPLIT +450** - twin gates +250, bank braid +200 (**+50 per woven level**), Pip rejoins 340 m on
 
-Storm cells and crosswind gusts push both aircraft; Pip can be buffeted wide and you shepherd the formation back. The forecast arithmetic is always on screen, and the braid meter (`BRAID x3 - BANK ON SPLIT +150`) sits in the formation plate with five level pips.
+Storm cells and crosswind gusts push both aircraft; Pip can be buffeted wide and you shepherd the formation back. The braid meter (`BRAID x4 - BANK ON SPLIT +200`) sits in the formation plate with five level pips, and a value pill rides the ribbon itself.
 
 ## How to play
 
@@ -32,7 +32,7 @@ Flight model: pitch/roll/yaw, throttle, stall at low speed (nose drops, dive to 
 
 ## Content counts
 
-**48 gates · 8 regions · 16 split calls · 96 medals · 1,152 sorties · 12 cargo drops · 10 upgrades** - exact in the course, medal and sortie data and checked by `test-drive.mjs` (66 checks), which also verifies the -38% draft arithmetic, braid weaving/holding/banking, the numbered forecast chains, medal tallies from real region records, all 1,152 unique sortie variants, split double scoring, the wingman split/rejoin state machine, stall recovery, cargo drift and forecast, landing grading, determinism, the loss path, and a full autopilot win across all 8 regions.
+**48 gates · 8 regions · 16 split calls · 96 medals · 1,152 sorties · 12 cargo drops · 10 upgrades** - exact in the course, medal and sortie data and checked by `test-drive.mjs` (75 checks), which also verifies the -38% draft arithmetic, braid weaving/holding/banking, the numbered forecast chains, the split-call focus presentation and compact card totals, camera projection handedness, medal tallies from real region records, all 1,152 unique sortie variants, split double scoring, the wingman split/rejoin state machine, stall recovery, cargo drift and forecast, landing grading, determinism, the loss path, and a full autopilot win across all 8 regions.
 
 ## Tech notes
 

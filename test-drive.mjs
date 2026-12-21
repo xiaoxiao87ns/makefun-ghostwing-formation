@@ -11,7 +11,7 @@ const logicFiles = [
   'config.js', 'rng.js', 'regions.js', 'braid.js', 'medals.js', 'sorties.js',
   'gates.js', 'split-calls.js',
   'upgrades.js', 'score.js', 'flight-model.js', 'slipstream.js',
-  'wingman-ai.js', 'storm.js', 'cargo.js', 'landing.js', 'state.js'
+  'wingman-ai.js', 'storm.js', 'cargo.js', 'landing.js', 'state.js', 'camera.js'
 ];
 for (const file of logicFiles) {
   vm.runInThisContext(readFileSync(join(here, 'game', 'src', file), 'utf8'), { filename: file });
@@ -411,6 +411,68 @@ check('draft saving is 38%', near(1 - drafting / plain, 0.38));
   check('braid never went negative on a form-up tour',
     state.braid.level >= 0 && state.ledger.braidPoints >= 0,
     `braid x${state.braid.level} held, banked +${state.ledger.braidPoints}`);
+}
+
+// --- Split-call focus presentation: one corridor, one headline. ---
+{
+  const state = GW.newGame();
+  state.phase = 'flying';
+  state.gateIndex = 1; // classic fork in region 1
+  state.banner = 'SPLIT CALL - CHOOSE';
+  state.message = "Braid x4 woven in Pip's wake - split to bank +200";
+  const focus = GW.focusPresentation(state);
+  check('focus active at a split call, secondary HUD dims',
+    focus.active && focus.secondaryAlpha < 0.5 && focus.gaugeScale < 1 &&
+    !focus.plateDetail,
+    `alpha=${focus.secondaryAlpha} gaugeScale=${focus.gaugeScale}`);
+  check('focus suppresses banner/message duplicating the card',
+    focus.suppressBanner && focus.suppressMessage);
+  state.banner = 'SPLIT! TWIN GATES +450';
+  state.message = 'No draft until Pip rejoins';
+  const focus2 = GW.focusPresentation(state);
+  check('focus keeps result banner/message that add information',
+    focus2.active && !focus2.suppressBanner && !focus2.suppressMessage);
+  state.gateIndex = 0; // plain gate
+  const plain = GW.focusPresentation(state);
+  check('focus inactive at a plain gate, HUD at full strength',
+    !plain.active && plain.secondaryAlpha === 1 && plain.plateDetail &&
+    !plain.suppressBanner && !plain.suppressMessage);
+  state.gateIndex = 1;
+  state.phase = 'title';
+  check('focus inactive outside flight', !GW.focusPresentation(state).active);
+}
+
+// --- Compact choice card rows: big headline totals, short chains. ---
+{
+  const state = GW.newGame();
+  state.braid.level = 4;
+  const forecast = GW.splitForecast(state);
+  const rows = GW.splitCardRows(forecast, 'SPLIT');
+  check('card row 1 headline is the form-up +100',
+    rows[0].headline === '+100' && rows[0].chain.includes('braid x4 to x5'),
+    rows[0].headline + ' ' + rows[0].chain);
+  check('card row 2 headline is twin gates plus braid bank (+450 at x4)',
+    rows[1].headline === '+450' &&
+    rows[1].chain.includes('twin gates +250') &&
+    rows[1].chain.includes('bank braid +200') &&
+    rows[1].tail.includes('340 m'),
+    rows[1].headline + ' ' + rows[1].chain);
+  check('card active row follows the call',
+    rows[1].active && !rows[0].active &&
+    GW.splitCardRows(forecast, 'FORM')[0].active);
+}
+
+// --- Camera projection: right of heading is right of screen centre. ---
+{
+  const cam = GW.makeCamera(1280, 800);
+  cam.x = 0; cam.y = 100; cam.z = 0; cam.heading = 0.3; cam.pitch = 0; cam.roll = 0;
+  const fx = Math.sin(0.3), fz = Math.cos(0.3);
+  const rx = Math.cos(0.3), rz = -Math.sin(0.3);
+  const right = GW.project(cam, fx * 200 + rx * 50, 100, fz * 200 + rz * 50);
+  const left = GW.project(cam, fx * 200 - rx * 50, 100, fz * 200 - rz * 50);
+  check('projection puts right-of-heading points right of centre',
+    right.x > 640 && left.x < 640,
+    `right=${right.x.toFixed(0)} left=${left.x.toFixed(0)}`);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
